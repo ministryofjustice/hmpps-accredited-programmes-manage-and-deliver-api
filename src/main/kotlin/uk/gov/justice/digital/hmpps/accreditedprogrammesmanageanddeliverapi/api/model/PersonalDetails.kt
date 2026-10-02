@@ -22,7 +22,8 @@ data class PersonalDetails(
     required = true,
     description = "The full name of the person being referred.",
   )
-  @get:JsonProperty("_name", required = true)
+  @get:JsonProperty("name", required = true)
+  @param:JsonProperty("name")
   val _name: String,
 
   @field:Schema(
