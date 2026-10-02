@@ -16,7 +16,7 @@ data class PersonalDetails(
   @get:JsonProperty("crn", required = true)
   val crn: String,
 
-  @field:Schema(
+  @Schema(
     example = "John",
     required = true,
     description = "The forename of the person being referred.",
