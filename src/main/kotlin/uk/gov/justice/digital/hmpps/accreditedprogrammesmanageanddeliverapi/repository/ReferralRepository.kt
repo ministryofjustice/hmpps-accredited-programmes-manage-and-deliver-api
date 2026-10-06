@@ -48,6 +48,9 @@ interface ReferralRepository : JpaRepository<ReferralEntity, UUID> {
 
   fun findAllByUpdatedAtBefore(updatedAtBefore: LocalDateTime, pageable: Pageable): Page<ReferralEntity>
 
+  @Query("SELECT r.id FROM ReferralEntity r WHERE r.personSurname IS NULL")
+  fun findAllIdsWherePersonSurnameIsNull(): List<UUID>
+
   @Query(
     value = """
       SELECT r.id AS referralId,
