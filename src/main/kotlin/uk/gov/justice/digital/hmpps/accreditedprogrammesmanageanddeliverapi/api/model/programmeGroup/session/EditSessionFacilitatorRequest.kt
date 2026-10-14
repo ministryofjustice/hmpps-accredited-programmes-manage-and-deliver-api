@@ -66,10 +66,8 @@ data class EditSessionFacilitatorRequest(
 }
 
 fun EditSessionFacilitatorRequest.toFacilitatorEntity(): FacilitatorEntity = FacilitatorEntity(
-  personName = _facilitatorName,
-  personForename = facilitatorForename,
-  personMiddleNames = facilitatorMiddleNames,
-  personSurname = facilitatorSurname,
+  personForename = facilitatorName.split(" ").first(),
+  personSurname = facilitatorName.split(" ").last(),
   ndeliusPersonCode = facilitatorCode,
   ndeliusTeamCode = teamCode,
   ndeliusTeamName = teamName,
