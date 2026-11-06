@@ -298,7 +298,7 @@ class TestReferralHelper {
     personSurname: String? = null,
   ): ReferralEntity {
     val status =
-      statusEntity ?: referralStatusDescriptionRepository.findByDescription(AWAITING_ALLOCATION.description)!!
+      statusEntity ?: referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ALLOCATION)!!
     val referral = if (personForename != null && personSurname != null) {
       createReferral(
         personForename = personForename,
