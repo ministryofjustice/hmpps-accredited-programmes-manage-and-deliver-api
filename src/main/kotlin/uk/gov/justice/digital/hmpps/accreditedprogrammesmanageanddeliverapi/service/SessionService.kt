@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service
 
 import org.slf4j.LoggerFactory
+import org.springframework.context.annotation.Lazy
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.context.SecurityContextHolder
@@ -58,8 +59,11 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ProgrammeGroupMembershipRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ProgrammeGroupRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusDescriptionRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionAttendanceOutcomeTypeRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.type.ReferralStatusType.ON_PROGRAMME
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.type.ReferralStatusType.SCHEDULED
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.AuthenticationUtils
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.SessionNameContext
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.SessionNameFormatter
@@ -90,6 +94,8 @@ class SessionService(
   private val clock: Clock,
   private val userAccessService: UserAccessService,
   private val nDeliusAppointmentRepository: NDeliusAppointmentRepository,
+  @Lazy private val referralService: ReferralService,
+  private val referralStatusDescriptionRepository: ReferralStatusDescriptionRepository,
   private val programmeGroupRepository: ProgrammeGroupRepository,
 ) {
   companion object {
@@ -596,6 +602,13 @@ class SessionService(
       )
     }
 
+    publishCompletionEvent(session = session, changedAttendees = changedAttendees)
+    logCreateAttendance(changedAttendees = changedAttendees)
+    updateReferralStatusToOnProgramme(
+      session = session,
+      changedAttendees = changedAttendees,
+      username = createdByUsername,
+    )
     sessionAttendance.responseMessage = "Attendance saved for session $sessionId"
 
     return sessionAttendance
@@ -775,6 +788,64 @@ class SessionService(
       integrationActionType = UPDATE_APPOINTMENT_N_DELIUS.name,
       outcome = "success",
     )
+  }
+
+  private fun updateReferralStatusToOnProgramme(
+    session: SessionEntity,
+    changedAttendees: List<SessionAttendee>,
+    username: String,
+  ) {
+    if (session.sessionType == SessionType.ONE_TO_ONE && session.moduleName.startsWith("Pre-group")) {
+      changedAttendees.forEach { attendee ->
+        if (attendee.outcomeCode == ATTC) {
+          val optionalReferralEntity = referralRepository.findById(attendee.referralId)
+          if (optionalReferralEntity.isPresent) {
+            val referralEntity = optionalReferralEntity.get()
+            if (referralEntity.statusHistories.first().referralStatusDescription.description == SCHEDULED.description) {
+              val referralStatusDescriptionOnProgrammeEntity =
+                referralStatusDescriptionRepository.findByDescription(ON_PROGRAMME.description)
+              referralService.updateStatus(
+                referral = referralEntity,
+                referralStatusDescriptionId = referralStatusDescriptionOnProgrammeEntity?.id!!,
+                createdBy = username,
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private fun logCreateAttendance(
+    changedAttendees: List<SessionAttendee>,
+  ) {
+    changedAttendees.firstOrNull()?.let { attendee ->
+      val referral = referralRepository.findByIdOrNull(attendee.referralId)
+      telemetryService.logToAppInsights(
+        referralEntity = referral,
+        eventName = "Session.create-attendance.success",
+        activityType = RECORD_ATTENDANCE.name,
+        toReferralStatusId = null,
+        appliedBy = null,
+      )
+    }
+  }
+
+  private fun publishCompletionEvent(
+    session: SessionEntity,
+    changedAttendees: List<SessionAttendee>,
+  ) {
+    val isPostProgrammeReviewSession =
+      session.moduleSessionTemplate.module.isPostProgrammeModule() && !session.isPlaceholder
+    if (isPostProgrammeReviewSession) {
+      changedAttendees.forEach { attendee ->
+        try {
+          referralStatusService.checkAndPublishCompletionEvent(attendee.referralId)
+        } catch (e: Exception) {
+          log.error("Failed to check and publish completion event for referral with id: ${attendee.referralId}", e)
+        }
+      }
+    }
   }
 
   private fun handleUpdateAppointmentResponseMissingAppointmentError(

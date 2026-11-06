@@ -64,6 +64,9 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusDescriptionRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionAttendanceOutcomeTypeRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.type.ReferralStatusType.AWAITING_ALLOCATION
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.type.ReferralStatusType.AWAITING_ASSESSMENT
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.type.ReferralStatusType.ON_PROGRAMME
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ProgrammeGroupMembershipService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.Utils.createCodeDescriptionList
 import java.time.LocalDate
@@ -111,7 +114,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .withCreatedAt(LocalDateTime.of(2025, 9, 24, 15, 0))
         .produce(
           referralEntity,
-          referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+          referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
         )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -124,7 +127,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .withCreatedAt(LocalDateTime.of(2025, 9, 24, 16, 0))
         .produce(
           referralEntity,
-          referralStatusDescriptionRepository.getAwaitingAllocationStatusDescription(),
+          referralStatusDescriptionRepository.findByDescription(AWAITING_ALLOCATION.description)!!,
         )
 
       testDataGenerator.createReferralStatusHistory(secondStatus)
@@ -187,7 +190,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory =
         ReferralCohortHistoryFactory().withCohort(OffenceCohort.SEXUAL_OFFENCE).withReferral(referralEntity).produce()
@@ -252,7 +255,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -313,7 +316,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -373,7 +376,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       )
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -400,7 +403,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -442,7 +445,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -489,7 +492,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -536,7 +539,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -579,7 +582,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -621,7 +624,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory =
         ReferralCohortHistoryFactory()
@@ -672,7 +675,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .withCreatedAt(LocalDateTime.of(2025, 9, 24, 15, 0))
         .produce(
           referralEntity,
-          referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+          referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
         )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -720,7 +723,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .withCreatedAt(LocalDateTime.of(2025, 9, 24, 15, 0))
         .produce(
           referralEntity,
-          referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+          referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
         )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -768,7 +771,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .withCreatedAt(LocalDateTime.of(2025, 9, 24, 15, 0))
         .produce(
           referralEntity,
-          referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+          referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
         )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -816,7 +819,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -881,7 +884,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -929,7 +932,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -988,7 +991,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1052,7 +1055,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1090,7 +1093,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1114,7 +1117,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1138,7 +1141,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val nDeliusSentenceResponse: NDeliusSentenceResponse = NDeliusSentenceResponseFactory()
@@ -1181,7 +1184,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().withEventNumber(null).produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       nDeliusApiStubs.stubAccessCheck(granted = true, referralEntity.crn)
@@ -1200,7 +1203,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
@@ -1241,7 +1244,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
 
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
 
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
@@ -1289,7 +1292,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .withCreatedByFullName(userFullName)
         .produce(
           referralEntity,
-          referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+          referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
         )
 
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
@@ -1302,7 +1305,10 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val secondStatusHistory = ReferralStatusHistoryEntityFactory()
         .withCreatedAt(LocalDateTime.of(2025, 9, 15, 20, 30))
         .withCreatedByFullName(userFullName)
-        .produce(referralEntity, referralStatusDescriptionRepository.getAwaitingAllocationStatusDescription())
+        .produce(
+          referralEntity,
+          referralStatusDescriptionRepository.findByDescription(AWAITING_ALLOCATION.description)!!,
+        )
 
       testDataGenerator.createReferralStatusHistory(secondStatusHistory)
 
@@ -1321,12 +1327,12 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       body.jsonPath("$[0].referralStatusDescriptionId")
-        .isEqualTo(referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription().id)
+        .isEqualTo(referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)?.id)
       body.jsonPath("$[0].referralStatusDescriptionName").isEqualTo("Awaiting assessment")
       body.jsonPath("$[0].updatedByFullName").isEqualTo(userFullName)
 
       body.jsonPath("$[1].referralStatusDescriptionId")
-        .isEqualTo(referralStatusDescriptionRepository.getAwaitingAllocationStatusDescription().id)
+        .isEqualTo(referralStatusDescriptionRepository.findByDescription(AWAITING_ALLOCATION.description)?.id)
       body.jsonPath("$[1].referralStatusDescriptionName").isEqualTo("Awaiting allocation")
       body.jsonPath("$[1].updatedByFullName").isEqualTo(userFullName)
     }
@@ -1372,12 +1378,13 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
           try {
             startLatch.await()
             // Awaiting allocation is a valid transition from the initial 'Awaiting assessment' state
-            val awaitingAllocation = referralStatusDescriptionRepository.getAwaitingAllocationStatusDescription().id
+            val awaitingAllocation =
+              referralStatusDescriptionRepository.findByDescription(AWAITING_ALLOCATION.description)?.id
             performRequestAndExpectStatus(
               httpMethod = HttpMethod.POST,
               uri = "/referral/${referral.id}/status-history",
               body = CreateReferralStatusHistory(
-                referralStatusDescriptionId = awaitingAllocation,
+                referralStatusDescriptionId = awaitingAllocation!!,
                 additionalDetails = "multi-endpoint-status-update",
               ),
               expectedResponseStatus = HttpStatus.OK.value(),
@@ -1429,12 +1436,13 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
           try {
             startLatch.await()
             // Awaiting allocation is a valid transition from the initial 'Awaiting assessment' state
-            val awaitingAllocation = referralStatusDescriptionRepository.getAwaitingAllocationStatusDescription().id
+            val awaitingAllocation =
+              referralStatusDescriptionRepository.findByDescription(AWAITING_ALLOCATION.description)?.id
             performRequestAndExpectStatus(
               httpMethod = HttpMethod.POST,
               uri = "/referral/${referral.id}/status-history",
               body = CreateReferralStatusHistory(
-                referralStatusDescriptionId = awaitingAllocation,
+                referralStatusDescriptionId = awaitingAllocation!!,
                 additionalDetails = "direct-status-update-test",
               ),
               expectedResponseStatus = HttpStatus.OK.value(),
@@ -1484,7 +1492,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory =
         ReferralCohortHistoryFactory().withReferral(referralEntity).withCohort(OffenceCohort.SEXUAL_OFFENCE).produce()
@@ -1531,7 +1539,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
 
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
 
@@ -1607,7 +1615,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1662,7 +1670,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1708,7 +1716,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1737,7 +1745,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ASSESSMENT.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1763,7 +1771,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       val referralEntity = ReferralEntityFactory().produce()
       val statusHistory = ReferralStatusHistoryEntityFactory().produce(
         referralEntity,
-        referralStatusDescriptionRepository.getOnProgrammeStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(ON_PROGRAMME.description)!!,
       )
       testDataGenerator.createReferralWithStatusHistory(referralEntity, statusHistory)
       val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
@@ -1887,7 +1895,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
       val referralEntity = testReferralHelper.createReferralAndUpdateStatus(
-        referralStatusDescriptionRepository.getAwaitingAllocationStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(AWAITING_ALLOCATION.description)!!,
       )
 
       programmeGroupMembershipService.allocateReferralToGroup(referralEntity.id!!, theGroup.id!!, "", "")
@@ -1911,7 +1919,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       testDataCleaner.cleanAllTables()
 
       val referralEntity = testReferralHelper.createReferralAndUpdateStatus(
-        referralStatusDescriptionRepository.getOnProgrammeStatusDescription(),
+        referralStatusDescriptionRepository.findByDescription(ON_PROGRAMME.description)!!,
       )
 
       // When

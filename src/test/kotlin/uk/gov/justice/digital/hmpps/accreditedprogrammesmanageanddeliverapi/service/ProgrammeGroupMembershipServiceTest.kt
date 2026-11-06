@@ -34,6 +34,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ProgrammeGroupRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusDescriptionRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.type.ReferralStatusType.SCHEDULED
 import java.time.Clock
 import java.time.LocalDateTime
 import java.util.UUID
@@ -82,7 +83,7 @@ class ProgrammeGroupMembershipServiceTest {
     every { programmeGroupRepository.findByIdOrNull(groupId) } returns programmeGroupEntity
     every { referralStatusDescriptionRepository.findMostRecentStatusByReferralId(referralId) } returns referralStatusDescriptionEntity
     every { programmeGroupMembershipRepository.findCurrentGroupByReferralId(referralId) } returns null andThen programmeGroupMembershipEntity
-    every { referralStatusDescriptionRepository.getScheduledStatusDescription() } returns referralStatusDescriptionEntity
+    every { referralStatusDescriptionRepository.findByDescription(SCHEDULED.description)!! } returns referralStatusDescriptionEntity
     every { telemetryService.logToAppInsights(any(), any()) } returns Unit
 
     return referralId to groupId
@@ -182,7 +183,7 @@ class ProgrammeGroupMembershipServiceTest {
     every { programmeGroupRepository.findByIdOrNull(groupId) } returns programmeGroupEntity
     every { referralStatusDescriptionRepository.findMostRecentStatusByReferralId(referralId) } returns referralStatusDescriptionEntity
     every { programmeGroupMembershipRepository.findCurrentGroupByReferralId(referralId) } returns null andThen programmeGroupMembershipEntity
-    every { referralStatusDescriptionRepository.getScheduledStatusDescription() } returns referralStatusDescriptionEntity
+    every { referralStatusDescriptionRepository.findByDescription(SCHEDULED.description)!! } returns referralStatusDescriptionEntity
     every { telemetryService.logToAppInsights(any(), any()) } returns Unit
     every { referralRepository.save(referralEntity) } returns referralEntity
     every { nDeliusIntegrationApiClient.getRequirementManagerDetails(any(), any()) } returns ClientResult.Success(
