@@ -881,10 +881,10 @@ class SessionService(
       when (
         val response =
           nDeliusIntegrationApiClient.updateAppointmentsInDelius(
-          UpdateAppointmentsRequest(
-            updateNonMissingAppointmentRequestList,
-          ),
-        )
+            UpdateAppointmentsRequest(
+              updateNonMissingAppointmentRequestList,
+            ),
+          )
       ) {
         is ClientResult.Failure ->
           handleUpdateAppointmentResponseError(
