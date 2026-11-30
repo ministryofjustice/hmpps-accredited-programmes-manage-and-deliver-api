@@ -152,26 +152,34 @@ class ReferralService(
 
     // The referral's location comes from the manager of the requirement or licence condition it was created for,
     // falling back to the probation practitioner's location from the personal details
-    val requirementOrLicenceConditionManagerDeferred = if (featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)) {
-      async(Dispatchers.IO) {
-        try {
-          val eventId = checkNotNull(referral.eventId) { "Referral has no requirement or licence condition id" }
-          val response = when (checkNotNull(referral.sourcedFrom) { "Referral has no sourcedFrom" }) {
-            ReferralEntitySourcedFrom.REQUIREMENT -> nDeliusIntegrationApiClient.getRequirementManagerDetails(referral.crn, eventId)
-            ReferralEntitySourcedFrom.LICENCE_CONDITION -> nDeliusIntegrationApiClient.getLicenceConditionManagerDetails(referral.crn, eventId)
+    val requirementOrLicenceConditionManagerDeferred =
+      if (featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)) {
+        async(Dispatchers.IO) {
+          try {
+            val eventId = checkNotNull(referral.eventId) { "Referral has no requirement or licence condition id" }
+            val response = when (checkNotNull(referral.sourcedFrom) { "Referral has no sourcedFrom" }) {
+              ReferralEntitySourcedFrom.REQUIREMENT -> nDeliusIntegrationApiClient.getRequirementManagerDetails(
+                referral.crn,
+                eventId,
+              )
+
+              ReferralEntitySourcedFrom.LICENCE_CONDITION -> nDeliusIntegrationApiClient.getLicenceConditionManagerDetails(
+                referral.crn,
+                eventId,
+              )
+            }
+            when (response) {
+              is ClientResult.Success -> response.body.manager
+              is ClientResult.Failure -> response.throwException()
+            }
+          } catch (ex: Exception) {
+            log.warn("Failed to fetch the requirement or licence condition manager for referral ${referral.id}, using the probation practitioner's location instead: ${ex.message}")
+            null
           }
-          when (response) {
-            is ClientResult.Success -> response.body.manager
-            is ClientResult.Failure -> response.throwException()
-          }
-        } catch (ex: Exception) {
-          log.warn("Failed to fetch the requirement or licence condition manager for referral ${referral.id}, using the probation practitioner's location instead: ${ex.message}")
-          null
         }
+      } else {
+        null
       }
-    } else {
-      null
-    }
 
     val pniScore = pniDeferred?.await()
     if (pniScore != null) {
@@ -340,29 +348,38 @@ class ReferralService(
     personalDetails?.let {
       // The referral's location comes from the manager of the requirement or licence condition it was created for,
       // falling back to the probation practitioner's location from the personal details if we can't get the manager
-      val requirementOrLicenceConditionManager = if (featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)) {
-        try {
-          val crn = findAndReferReferralDetails.personReference
-          val eventId = findAndReferReferralDetails.sourcedFromReference
-          val response = when (findAndReferReferralDetails.sourcedFromReferenceType) {
-            ReferralEntitySourcedFrom.REQUIREMENT -> nDeliusIntegrationApiClient.getRequirementManagerDetails(crn, eventId)
-            ReferralEntitySourcedFrom.LICENCE_CONDITION -> nDeliusIntegrationApiClient.getLicenceConditionManagerDetails(crn, eventId)
+      val requirementOrLicenceConditionManager =
+        if (featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)) {
+          try {
+            val crn = findAndReferReferralDetails.personReference
+            val eventId = findAndReferReferralDetails.sourcedFromReference
+            val response = when (findAndReferReferralDetails.sourcedFromReferenceType) {
+              ReferralEntitySourcedFrom.REQUIREMENT -> nDeliusIntegrationApiClient.getRequirementManagerDetails(
+                crn,
+                eventId,
+              )
+
+              ReferralEntitySourcedFrom.LICENCE_CONDITION -> nDeliusIntegrationApiClient.getLicenceConditionManagerDetails(
+                crn,
+                eventId,
+              )
+            }
+            when (response) {
+              is ClientResult.Success -> response.body.manager
+              is ClientResult.Failure -> response.throwException()
+            }
+          } catch (ex: Exception) {
+            log.warn("Failed to fetch the requirement or licence condition manager for referral ${referral.id}, using the probation practitioner's location instead: ${ex.message}")
+            null
           }
-          when (response) {
-            is ClientResult.Success -> response.body.manager
-            is ClientResult.Failure -> response.throwException()
-          }
-        } catch (ex: Exception) {
-          log.warn("Failed to fetch the requirement or licence condition manager for referral ${referral.id}, using the probation practitioner's location instead: ${ex.message}")
+        } else {
           null
         }
-      } else {
-        null
-      }
 
       val referralReportingLocation = ReferralReportingLocationEntity(
         referral = referral,
-        pduName = requirementOrLicenceConditionManager?.probationDeliveryUnit?.description ?: personalDetails.probationDeliveryUnit.description,
+        pduName = requirementOrLicenceConditionManager?.probationDeliveryUnit?.description
+          ?: personalDetails.probationDeliveryUnit.description,
         reportingTeam = requirementOrLicenceConditionManager?.team?.description ?: personalDetails.team.description,
         regionName = requirementOrLicenceConditionManager?.region?.description ?: personalDetails.region.description,
       )
@@ -455,14 +472,6 @@ class ReferralService(
    * @return A paginated list of ReferralEntity objects meeting the criteria.
    */
   fun findAllByUpdatedAtBefore(updatedAtBefore: LocalDateTime, pageable: Pageable): Page<ReferralEntity> = referralRepository.findAllByUpdatedAtBefore(updatedAtBefore, pageable)
-
-  /**
-   * Retrieves a paginated list of ReferralEntity objects that have null values for person surnames
-   *
-   * @param pageable The pagination information for the query, including page number and page size.
-   * @return A paginated list of ReferralEntity objects meeting the criteria.
-   */
-  fun findAllWherePersonSurnameIsNull(pageable: Pageable): Page<ReferralEntity> = referralRepository.findAllWherePersonSurnameIsNull(pageable)
 
   private fun getReferralAndEnsureSourcedFrom(referralId: UUID): ReferralEntity {
     log.info("getReferralAndEnsureSourcedFrom for $referralId")
@@ -743,9 +752,11 @@ class ReferralService(
     requirementOrLicenceConditionManager: RequirementOrLicenceConditionManager?,
     sentenceEndDateDetails: SentenceEndDateDetails?,
   ) {
-    val pduDescription = requirementOrLicenceConditionManager?.probationDeliveryUnit?.description ?: personalDetails.probationDeliveryUnit.description
+    val pduDescription = requirementOrLicenceConditionManager?.probationDeliveryUnit?.description
+      ?: personalDetails.probationDeliveryUnit.description
     val teamDescription = requirementOrLicenceConditionManager?.team?.description ?: personalDetails.team.description
-    val regionDescription = requirementOrLicenceConditionManager?.region?.description ?: personalDetails.region.description
+    val regionDescription =
+      requirementOrLicenceConditionManager?.region?.description ?: personalDetails.region.description
 
     // If there is already a row in the db then update it otherwise create a new one
     val referralReportingLocation = referralReportingLocationRepository.findByReferralId(referral.id)
