@@ -21,6 +21,7 @@ generic-service:
     SERVICES_PROBATION-ACCESS-CONTROL-API_BASE-URL: "https://probation-access-control-preprod.hmpps.service.justice.gov.uk"
     FLIPT_URL: "https://feature-toggles-preprod.hmpps.service.justice.gov.uk"
     SENTRY_ENVIRONMENT: preprod
+    REPORTING_ENABLED: "true"
     REFERRAL_DETAILS_UPDATED_CRON: "0 0 8 * * *"  # 8 AM every day
     # SAR template version override. Points at V2 so new versioned templates can be
     # validated in preprod before prod. Currently V2 == V1 (scaffolding only) until a
