@@ -150,8 +150,8 @@ class ReferralService(
       null
     }
 
-    // The referral's location comes from the manager of the requirement or licence condition it was created for,
-    // falling back to the probation practitioner's location from the personal details
+    // The referral's location comes from the manager of the requirement or licence condition it was created for if
+    // they're in a different region to the probation practitioner, otherwise from the probation practitioner
     val requirementOrLicenceConditionManagerDeferred = if (featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)) {
       async(Dispatchers.IO) {
         try {
@@ -338,8 +338,8 @@ class ReferralService(
     referralEntity.referralLdcHistories = referralLdcHistories
 
     personalDetails?.let {
-      // The referral's location comes from the manager of the requirement or licence condition it was created for,
-      // falling back to the probation practitioner's location from the personal details if we can't get the manager
+      // The referral's location comes from the manager of the requirement or licence condition it was created for if
+      // they're in a different region to the probation practitioner, otherwise from the probation practitioner
       val requirementOrLicenceConditionManager = if (featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)) {
         try {
           val crn = findAndReferReferralDetails.personReference
@@ -359,12 +359,13 @@ class ReferralService(
       } else {
         null
       }
+      val managerInDifferentRegion = requirementOrLicenceConditionManager?.takeIf { it.region.code != personalDetails.region.code }
 
       val referralReportingLocation = ReferralReportingLocationEntity(
         referral = referral,
-        pduName = requirementOrLicenceConditionManager?.probationDeliveryUnit?.description ?: personalDetails.probationDeliveryUnit.description,
-        reportingTeam = requirementOrLicenceConditionManager?.team?.description ?: personalDetails.team.description,
-        regionName = requirementOrLicenceConditionManager?.region?.description ?: personalDetails.region.description,
+        pduName = managerInDifferentRegion?.probationDeliveryUnit?.description ?: personalDetails.probationDeliveryUnit.description,
+        reportingTeam = managerInDifferentRegion?.team?.description ?: personalDetails.team.description,
+        regionName = managerInDifferentRegion?.region?.description ?: personalDetails.region.description,
       )
       referralReportingLocationRepository.save(referralReportingLocation)
       referralEntity.referralReportingLocation = referralReportingLocation
@@ -743,9 +744,11 @@ class ReferralService(
     requirementOrLicenceConditionManager: RequirementOrLicenceConditionManager?,
     sentenceEndDateDetails: SentenceEndDateDetails?,
   ) {
-    val pduDescription = requirementOrLicenceConditionManager?.probationDeliveryUnit?.description ?: personalDetails.probationDeliveryUnit.description
-    val teamDescription = requirementOrLicenceConditionManager?.team?.description ?: personalDetails.team.description
-    val regionDescription = requirementOrLicenceConditionManager?.region?.description ?: personalDetails.region.description
+    // Only use the manager's location if they're in a different region to the probation practitioner
+    val managerInDifferentRegion = requirementOrLicenceConditionManager?.takeIf { it.region.code != personalDetails.region.code }
+    val pduDescription = managerInDifferentRegion?.probationDeliveryUnit?.description ?: personalDetails.probationDeliveryUnit.description
+    val teamDescription = managerInDifferentRegion?.team?.description ?: personalDetails.team.description
+    val regionDescription = managerInDifferentRegion?.region?.description ?: personalDetails.region.description
 
     // If there is already a row in the db then update it otherwise create a new one
     val referralReportingLocation = referralReportingLocationRepository.findByReferralId(referral.id)
