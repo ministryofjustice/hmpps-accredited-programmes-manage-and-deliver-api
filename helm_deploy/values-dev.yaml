@@ -27,4 +27,7 @@ generic-service:
     # change (agreed with the SAR team) is shipped into V2.
     HMPPS_SAR_TEMPLATE_PATH: "/sar/templates/V2__sar_template.mustache"
 
+  scheduledDowntime:
+    enabled: true
+
 dataRefreshEnabled: false
