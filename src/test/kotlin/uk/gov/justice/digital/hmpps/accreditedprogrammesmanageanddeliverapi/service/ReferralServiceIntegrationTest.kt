@@ -958,7 +958,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `createReferral should take the reporting location PDU, team and region from the licence condition manager when the flag is enabled`() {
+    fun `createReferral should take the reporting location PDU, team and region from the licence condition manager when the flag is enabled and they're in a different region`() {
       // Given
       whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
       oasysApiStubs.stubNotFoundPniResponse(referralDetails.personReference)
@@ -985,6 +985,36 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       assertThat(reportingLocation.pduName).isEqualTo("MANAGER_PDU_DESCRIPTION")
       assertThat(reportingLocation.reportingTeam).isEqualTo("MANAGER_TEAM_DESCRIPTION")
       assertThat(reportingLocation.regionName).isEqualTo("MANAGER_REGION_DESCRIPTION")
+    }
+
+    @Test
+    fun `createReferral should take the reporting location from the probation practitioner when the flag is enabled but the licence condition manager is in the same region`() {
+      // Given
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubNotFoundPniResponse(referralDetails.personReference)
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referralDetails.personReference,
+        1,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulLicenceConditionManagerResponse(
+        referralDetails.personReference,
+        referralDetails.sourcedFromReference,
+        NDeliusCaseRequirementOrLicenceConditionResponseFactory()
+          .withPdu("MANAGER_PDU_CODE", "MANAGER_PDU_DESCRIPTION")
+          .withTeam("MANAGER_TEAM_CODE", "MANAGER_TEAM_DESCRIPTION")
+          .withRegion(personalDetails.region.code, personalDetails.region.description)
+          .produce(),
+      )
+
+      // When
+      val referral = referralService.createReferral(referralDetails)
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo(personalDetails.probationDeliveryUnit.description)
+      assertThat(reportingLocation.reportingTeam).isEqualTo(personalDetails.team.description)
+      assertThat(reportingLocation.regionName).isEqualTo(personalDetails.region.description)
     }
 
     @Test
@@ -1116,7 +1146,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `refreshPersonalDetailsForReferral takes the reporting location PDU, team and region from the requirement manager when the flag is enabled`() = runTest {
+    fun `refreshPersonalDetailsForReferral takes the reporting location PDU, team and region from the requirement manager when the flag is enabled and they're in a different region`() = runTest {
       // Given
       val referral = testReferralHelper.createReferral(
         sourcedFrom = ReferralEntitySourcedFrom.REQUIREMENT,
@@ -1159,6 +1189,52 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       assertThat(reportingLocation.regionName).isEqualTo("MANAGER_REGION_DESCRIPTION")
       assertThat(referralDetails.pdu).isEqualTo("MANAGER_PDU_DESCRIPTION")
       assertThat(referralDetails.reportingTeam).isEqualTo("MANAGER_TEAM_DESCRIPTION")
+    }
+
+    @Test
+    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the flag is enabled but the requirement manager is in the same region`() = runTest {
+      // Given
+      val referral = testReferralHelper.createReferral(
+        sourcedFrom = ReferralEntitySourcedFrom.REQUIREMENT,
+        reportingTeam = "OLD_TEAM",
+        reportingPdu = "OLD_PDU",
+        regionName = "OLD_REGION",
+      )
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
+      nDeliusApiStubs.stubPersonalDetailsResponse(
+        NDeliusPersonalDetailsFactory()
+          .withTeam(CodeDescription("PP_TEAM_CODE", "PP_TEAM_DESCRIPTION"))
+          .withProbationDeliveryUnit(CodeDescription("PP_PDU_CODE", "PP_PDU_DESCRIPTION"))
+          .withRegion(CodeDescription("SAME_REGION_CODE", "PP_REGION_DESCRIPTION"))
+          .produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulRequirementManagerResponse(
+        referral.crn,
+        referral.eventId!!,
+        NDeliusCaseRequirementOrLicenceConditionResponseFactory()
+          .withPdu("MANAGER_PDU_CODE", "MANAGER_PDU_DESCRIPTION")
+          .withTeam("MANAGER_TEAM_CODE", "MANAGER_TEAM_DESCRIPTION")
+          .withRegion("SAME_REGION_CODE", "MANAGER_REGION_DESCRIPTION")
+          .produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referral.crn,
+        referral.eventNumber,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubAccessCheck(granted = true, referral.crn)
+
+      // When
+      val referralDetails = referralService.refreshPersonalDetailsForReferral(referral.id!!)!!
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo("PP_PDU_DESCRIPTION")
+      assertThat(reportingLocation.reportingTeam).isEqualTo("PP_TEAM_DESCRIPTION")
+      assertThat(reportingLocation.regionName).isEqualTo("PP_REGION_DESCRIPTION")
+      assertThat(referralDetails.pdu).isEqualTo("PP_PDU_DESCRIPTION")
+      assertThat(referralDetails.reportingTeam).isEqualTo("PP_TEAM_DESCRIPTION")
     }
 
     @Test
