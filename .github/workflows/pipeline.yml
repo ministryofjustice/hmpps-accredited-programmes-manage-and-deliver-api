@@ -75,6 +75,8 @@ jobs:
     uses: ministryofjustice/hmpps-github-actions/.github/workflows/deploy_env.yml@v2 # WORKFLOW_VERSION
     secrets: inherit
     with:
+      # This overrides the helm release_name so it is < than the 52-character limit
+      k8s_deployment_name: 'hmpps-accredited-programmes-mad-api'
       environment: 'dev'
       app_version: '${{ needs.build.outputs.app_version }}'
 
@@ -158,6 +160,8 @@ jobs:
     uses: ministryofjustice/hmpps-github-actions/.github/workflows/deploy_env.yml@v2 # WORKFLOW_VERSION
     secrets: inherit
     with:
+      # This overrides the helm release_name so it is < than the 52-character limit
+      k8s_deployment_name: 'hmpps-accredited-programmes-mad-api'
       environment: 'preprod'
       app_version: '${{ needs.build.outputs.app_version }}'
   notify_for_prod_approval:
@@ -304,6 +308,8 @@ jobs:
     uses: ministryofjustice/hmpps-github-actions/.github/workflows/deploy_env.yml@v2 # WORKFLOW_VERSION
     secrets: inherit
     with:
+      # This overrides the helm release_name so it is < than the 52-character limit
+      k8s_deployment_name: 'hmpps-accredited-programmes-mad-api'
       environment: 'prod'
       app_version: '${{ needs.build.outputs.app_version }}'
       slack_notification: 'true' # Value set in project variables in GitHub
