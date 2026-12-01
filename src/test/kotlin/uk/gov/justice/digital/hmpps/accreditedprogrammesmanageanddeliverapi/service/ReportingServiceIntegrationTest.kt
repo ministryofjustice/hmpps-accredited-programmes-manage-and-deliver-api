@@ -532,6 +532,19 @@ class ReportingServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `should handle person with only one-to-one sessions`() {
+      val group = createGroup("GROUP01", gettingStartedAt = "2026-05-11T10:00:00")
+      val membership = createMembership(createReferral("X000001"), group)
+      recordAttendance(createSession(group, GETTING_STARTED_ONE_TO_ONE, "2026-05-14T10:00:00"), membership, ATTC)
+      recordAttendance(createSession(group, "Managing myself one-to-one", "2026-05-21T10:00:00"), membership, ATTC)
+
+      val row = parseCsv(reportingService.getDosageReportCsv(may)).single()
+
+      assertThat(row).containsEntry("numberGroupSessionAttended", "0")
+      assertThat(row).containsEntry("numberOneToOneSessionAttended", "2")
+    }
+
+    @Test
     fun `should include sessions held before the PoP was added to the group in the service`() {
       val group = createGroup("GROUP01", gettingStartedAt = null)
       val membership = createMembership(createReferral("X000001"), group, createdAt = "2026-05-20T09:00:00")
