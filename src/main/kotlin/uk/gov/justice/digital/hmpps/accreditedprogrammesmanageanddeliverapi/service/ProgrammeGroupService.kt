@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service
 
+import org.hibernate.Hibernate
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
@@ -524,16 +525,17 @@ class ProgrammeGroupService(
     val group = programmeGroupRepository.findByIdOrNull(groupId)
       ?: throw NotFoundException("Group with id $groupId not found")
 
+    Hibernate.initialize(group.programmeGroupMemberships)
+
     val sessions = sessionRepository.findByProgrammeGroupId(groupId).filter { !it.isPlaceholder }
     val sessionsByModuleId = sessions.groupBy { it.moduleSessionTemplate.module.id }
 
-    // Main group sessions show "All" rather than each person, so only the other sessions need an access check
     val accessByCrn = userAccessService.determineUserAccess(
       authenticationUtils.getUsername(),
-      sessions
-        .filterNot { it.sessionType == SessionType.GROUP && !it.isCatchup }
-        .flatMap { session -> session.attendees.map { it.referral.crn } },
+      sessions.flatMap { session -> session.attendees.map { it.referral.crn } },
     )
+
+    val groupMemberCount = group.programmeGroupMemberships.size
 
     val modules = group.accreditedProgrammeTemplate?.modules.orEmpty().map { module ->
       ProgrammeGroupModuleSessionsResponseGroupModule(
@@ -561,7 +563,7 @@ class ProgrammeGroupService(
               session.endsAt.toLocalTime(),
               capitaliseMidday = true,
             ),
-            participants = if (session.sessionType == SessionType.GROUP && !session.isCatchup) {
+            participants = if (session.sessionType == SessionType.GROUP && !session.isCatchup && session.attendees.size == groupMemberCount) {
               listOf(Participant(name = "All"))
             } else {
               session.attendees.map {
