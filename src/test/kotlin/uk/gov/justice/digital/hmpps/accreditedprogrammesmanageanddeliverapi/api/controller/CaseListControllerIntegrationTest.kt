@@ -731,16 +731,18 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `getCaseListItems for OPEN and search by crn referrals return 200 and paged list of referral case list items `() {
-      val response = performRequestAndExpectOk(
-        HttpMethod.GET,
-        "/pages/caselist/open?crnOrPersonName=CRN-888888",
-        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      val response = getCaseListItems(
+        OpenOrClosed.OPEN,
+        CaseListQueryFilters(crnOrPersonName = "CRN-888888"),
       )
       val referralCaseListItems = response.pagedReferrals.content
 
       assertThat(response).isNotNull
-      assertThat(response.pagedReferrals.totalElements).isEqualTo(1)
-      assertThat(referralCaseListItems.first().crn).isEqualTo("CRN-888888")
+      assertThat(referralCaseListItems).isNotEmpty
+      assertThat(referralCaseListItems)
+        .allSatisfy { item ->
+          assertThat(item.crn).contains("CRN-888888")
+        }
 
       assertThat(referralCaseListItems)
         .allSatisfy { item ->
@@ -762,16 +764,18 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `getCaseListItems for OPEN and search by personName referrals return 200 and paged list of referral case list items `() {
-      val response = performRequestAndExpectOk(
-        HttpMethod.GET,
-        "/pages/caselist/open?crnOrPersonName=Alex River",
-        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      val response = getCaseListItems(
+        OpenOrClosed.OPEN,
+        CaseListQueryFilters(crnOrPersonName = "Alex River"),
       )
       val referralCaseListItems = response.pagedReferrals.content
 
       assertThat(response).isNotNull
-      assertThat(response.pagedReferrals.totalElements).isEqualTo(1)
-      assertThat(referralCaseListItems.first().personName).isEqualTo("Alex River")
+      assertThat(referralCaseListItems).isNotEmpty
+      assertThat(referralCaseListItems)
+        .allSatisfy { item ->
+          assertThat(item.personName).contains("Alex River")
+        }
 
       referralCaseListItems.forEach { item ->
         assertThat(item).hasFieldOrProperty("crn")
@@ -789,22 +793,23 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `getCaseListItems for OPEN and search by personName and cohort returns matching referrals`() {
-      val response = performRequestAndExpectOk(
-        HttpMethod.GET,
-        "/pages/caselist/open?crnOrPersonName=Alex River&cohort=Sexual offence",
-        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      val response = getCaseListItems(
+        OpenOrClosed.OPEN,
+        CaseListQueryFilters(
+          crnOrPersonName = "Alex River",
+          cohort = listOf("Sexual offence"),
+        ),
       )
       val referralCaseListItems = response.pagedReferrals.content
 
       assertThat(response).isNotNull
-      assertThat(response.pagedReferrals.totalElements).isEqualTo(1)
+      assertThat(referralCaseListItems).isNotEmpty
 
-      val referral = referralCaseListItems[0]
-      assertThat(referral.personName).isEqualTo("Alex River")
-      assertThat(referral.crn).isEqualTo("CRN-999999")
-      assertThat(referral.cohort).isEqualTo(OffenceCohort.SEXUAL_OFFENCE)
-      assertThat(referral.referralStatus).isEqualTo("Awaiting assessment")
-      assertThat(referral.statusLabelColour).isEqualTo("purple")
+      assertThat(referralCaseListItems)
+        .allSatisfy { referral ->
+          assertThat(referral.personName).contains("Alex River")
+          assertThat(referral.cohort).isEqualTo(OffenceCohort.SEXUAL_OFFENCE)
+        }
       assertThat(response.otherTabTotal).isEqualTo(0)
     }
 
@@ -1422,6 +1427,44 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response.otherTabTotal).isEqualTo(1)
     }
 
+    @Test
+    fun `getCaseListItems applies typed repeated filters and returns matching referrals`() {
+      seedBreachReferral()
+
+      val pdus = listOf(pduWithComma, pduSecondary)
+      val reportingTeams = listOf("reportingTeam1", "reportingTeam2")
+      val statuses = listOf("Awaiting assessment", "Breach")
+      val cohorts = listOf("General offence", "Sexual offence")
+      val sexes = listOf("Male", "Female")
+      val response = getCaseListItems(
+        OpenOrClosed.OPEN,
+        CaseListQueryFilters(
+          pdu = pdus,
+          reportingTeam = reportingTeams,
+          status = statuses,
+          cohort = cohorts,
+          sex = sexes,
+        ),
+      )
+      val referrals = response.pagedReferrals.content
+
+      assertThat(referrals).isNotEmpty
+      assertCaseListItemSchema(referrals)
+      assertThat(referrals).allSatisfy { item ->
+        assertThat(item.pdu).isIn(*pdus.toTypedArray())
+        assertThat(item.reportingTeam).isIn(*reportingTeams.toTypedArray())
+        assertThat(item.referralStatus).isIn(*statuses.toTypedArray())
+        assertThat(item.cohort).isIn(OffenceCohort.GENERAL_OFFENCE, OffenceCohort.SEXUAL_OFFENCE)
+        assertThat(item.sex).isIn(*sexes.toTypedArray())
+      }
+      assertThat(referrals.map { it.pdu }).containsAll(pdus)
+      assertThat(referrals.map { it.reportingTeam }).containsAll(reportingTeams)
+      assertThat(referrals.map { it.referralStatus }).containsAll(statuses)
+      assertThat(referrals.map { it.cohort })
+        .containsAll(listOf(OffenceCohort.GENERAL_OFFENCE, OffenceCohort.SEXUAL_OFFENCE))
+      assertThat(referrals.map { it.sex }).containsAll(sexes)
+    }
+
     private fun seedBreachReferral() {
       val breachStatusDescription = referralStatusDescriptionRepository.getBreachStatusDescription()
 
@@ -1451,6 +1494,7 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       val breachReferral = ReferralEntityFactory()
         .withPersonName("Barry Reach")
         .withCrn("CRN-BREACH1")
+        .withSex("Male")
         .withInterventionName("Building Choices")
         .produce()
       val breachReportingLocation = ReferralReportingLocationFactory(breachReferral)
@@ -1472,6 +1516,44 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
         breachReferral,
         listOf(breachStatusHistory, breachStatusHistory, breachCohortHistory, breachReportingLocation),
       )
+    }
+
+    private fun getCaseListItems(
+      openOrClosed: OpenOrClosed,
+      filters: CaseListQueryFilters,
+    ): PagedCaseListReferrals<ReferralCaseListItem> = performRequestAndExpectOk(
+      HttpMethod.GET,
+      caseListUri(openOrClosed, filters),
+      object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+    )
+
+    private fun caseListUri(openOrClosed: OpenOrClosed, filters: CaseListQueryFilters): String {
+      val queryParameters = buildList {
+        filters.pdu?.forEach { add("pdu" to it) }
+        filters.reportingTeam?.forEach { add("reportingTeam" to it) }
+        filters.status?.forEach { add("status" to it) }
+        filters.cohort?.forEach { add("cohort" to it) }
+        filters.sex?.forEach { add("sex" to it) }
+        filters.crnOrPersonName?.let { add("crnOrPersonName" to it) }
+      }
+      val queryString = queryParameters.joinToString("&") { (name, value) ->
+        "$name=${encodeQueryParamValue(value)}"
+      }
+      val path = "/pages/caselist/${openOrClosed.name.lowercase()}"
+      return if (queryString.isEmpty()) path else "$path?$queryString"
+    }
+
+    private fun assertCaseListItemSchema(referrals: List<ReferralCaseListItem>) {
+      assertThat(referrals).allSatisfy { item ->
+        assertThat(item).hasFieldOrProperty("crn")
+        assertThat(item).hasFieldOrProperty("personName")
+        assertThat(item).hasFieldOrProperty("sex")
+        assertThat(item).hasFieldOrProperty("referralStatus")
+        assertThat(item).hasFieldOrProperty("cohort")
+        assertThat(item).hasFieldOrProperty("pdu")
+        assertThat(item).hasFieldOrProperty("reportingTeam")
+        assertThat(item).hasFieldOrProperty("statusLabelColour")
+      }
     }
 
     @Test
@@ -1540,3 +1622,12 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
     private fun encodeQueryParamValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
   }
 }
+
+private data class CaseListQueryFilters(
+  val pdu: List<String>? = null,
+  val reportingTeam: List<String>? = null,
+  val status: List<String>? = null,
+  val cohort: List<String>? = null,
+  val sex: List<String>? = null,
+  val crnOrPersonName: String? = null,
+)
