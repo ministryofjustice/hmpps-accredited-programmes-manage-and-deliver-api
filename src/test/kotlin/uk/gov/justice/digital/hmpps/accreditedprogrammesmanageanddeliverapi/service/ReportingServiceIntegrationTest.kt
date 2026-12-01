@@ -455,7 +455,7 @@ class ReportingServiceIntegrationTest : IntegrationTestBase() {
       val csv = reportingService.getDosageReportCsv(may)
 
       assertThat(csv.lines().first()).startsWith(
-        "licReqNo,crn,groupCode1,groupCode2,regionName,numberSessionAttended,numberMainAttended,numberCatchUpAttended,M1 S1 Pre-group one-to-one,M2 S1 Introduction to Building Choices",
+        "licReqNo,crn,groupCode1,groupCode2,regionName,numberSessionAttended,numberGroupSessionAttended,numberGroupMainAttended,numberGroupCatchupAttended,numberOneToOneSessionAttended,numberOneToOneMainAttended,numberOneToOneCatchupAttended,M1 S1 Pre-group one-to-one,M2 S1 Introduction to Building Choices",
       )
       val rows = parseCsv(csv)
       assertThat(rows.map { it.getValue("crn") }).containsExactly("X000001", "X000002")
@@ -498,19 +498,20 @@ class ReportingServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `should total main sessions and catch-ups`() {
+    fun `should total main sessions and catch-ups for group sessions and one-to-ones`() {
       val group = createGroup("GROUP01", gettingStartedAt = null)
       val membership = createMembership(createReferral("X000001"), group)
       listOf(
-        // Main sessions
+        // Group main sessions
         createSession(group, GETTING_STARTED_1, "2026-05-11T10:00:00"),
         createSession(group, MANAGING_MYSELF_1, "2026-05-18T10:00:00"),
         createSession(group, "Managing my feelings, part 1", "2026-05-20T10:00:00"),
-        // Main sessions that are also catch-ups
+        // Group catch-ups
         createSession(group, GETTING_STARTED_2, "2026-05-13T10:00:00", isCatchup = true),
         createSession(group, "Helpful and unhelpful feelings", "2026-05-19T10:00:00", isCatchup = true),
-        // One-to-ones
+        // One-to-one main session
         createSession(group, GETTING_STARTED_ONE_TO_ONE, "2026-05-14T10:00:00"),
+        // One-to-one catch-up
         createSession(group, "Managing myself one-to-one", "2026-05-21T10:00:00", isCatchup = true),
       ).forEach { recordAttendance(it, membership, ATTC) }
       recordAttendance(createSession(group, "Future me plan", "2026-05-27T10:00:00"), membership, UAAB)
@@ -518,8 +519,12 @@ class ReportingServiceIntegrationTest : IntegrationTestBase() {
       val row = parseCsv(reportingService.getDosageReportCsv(may)).single()
 
       assertThat(row).containsEntry("numberSessionAttended", "7")
-      assertThat(row).containsEntry("numberMainAttended", "5")
-      assertThat(row).containsEntry("numberCatchUpAttended", "3")
+      assertThat(row).containsEntry("numberGroupSessionAttended", "5")
+      assertThat(row).containsEntry("numberGroupMainAttended", "3")
+      assertThat(row).containsEntry("numberGroupCatchupAttended", "2")
+      assertThat(row).containsEntry("numberOneToOneSessionAttended", "2")
+      assertThat(row).containsEntry("numberOneToOneMainAttended", "1")
+      assertThat(row).containsEntry("numberOneToOneCatchupAttended", "1")
       assertThat(row).containsEntry("M2 S1 Introduction to Building Choices", "GROUP01 - 2026-05-11 - Non-Catch Up")
       assertThat(row).containsEntry("M2 S2 Understanding myself", "GROUP01 - 2026-05-13 - Catch Up")
       assertThat(row).containsEntry("M2 S3 Getting started one-to-one", "GROUP01 - 2026-05-14 - Non-Catch Up")
