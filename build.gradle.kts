@@ -37,7 +37,7 @@ dependencies {
   }
 
   // Seeding
-  implementation("net.datafaker:datafaker:2.7.0")
+  implementation("net.datafaker:datafaker:3.0.0")
 
   // Coroutines
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
