@@ -440,36 +440,59 @@ class ReportingService(
     // One column per group, sized to the PoP who has been assigned to the most groups
     val groupCodeColumnCount = groupCodesByReferralId.values.maxOfOrNull { it.size } ?: 1
     val sessionColumns = moduleSessionTemplateRepository.getBuildingChoicesSessionColumns().map { it.toSessionColumn() }
-    val header = listOf("licReqNo", "crn") +
-      (1..groupCodeColumnCount).map { "groupCode$it" } +
-      listOf("regionName", "numberSessionAttended", "numberMainAttended", "numberCatchUpAttended") +
-      sessionColumns.map { it.header }
-
-    val lines = referrals.map { referral ->
-      val attendedRows = attendanceByReferralId.getValue(referral.referralId)
-      val groupCodes = groupCodesByReferralId[referral.referralId].orEmpty()
-
-      val valuesBySession = attendedRows.groupBy {
-        SessionColumn(
-          moduleNumber = it.moduleNumber,
-          sessionNumber = it.sessionNumber,
-          sessionName = it.sessionName,
-        )
-      }.mapValues { (_, rows) ->
-        rows.map { "${it.groupCode} - ${it.sessionStartAt.toLocalDate()} - ${if (it.sessionIsCatchup) "Catch Up" else "Non-Catch Up"}" }
-          .distinct().sorted().joinToString(",")
-      }
-
-      listOf(referral.licReqNo.orEmpty(), referral.crn) +
-        List(groupCodeColumnCount) { groupCodes.getOrElse(it) { "" } } +
+    val header = buildList {
+      addAll(listOf("licReqNo", "crn"))
+      (1..groupCodeColumnCount).mapTo(this) { "groupCode$it" }
+      addAll(
         listOf(
-          referral.regionName,
-          attendedRows.countSessions { true },
-          // Main sessions are group sessions rather than one-to-ones, and include catch-ups of group sessions
-          attendedRows.countSessions { it.sessionType == SessionType.GROUP.name },
-          attendedRows.countSessions { it.sessionIsCatchup },
-        ) +
-        sessionColumns.map { valuesBySession[it].orEmpty() }
+          "regionName",
+          "numberSessionAttended",
+          "numberGroupSessionAttended",
+          "numberGroupMainAttended",
+          "numberGroupCatchupAttended",
+          "numberOneToOneSessionAttended",
+          "numberOneToOneMainAttended",
+          "numberOneToOneCatchupAttended",
+        ),
+      )
+      sessionColumns.mapTo(this) { it.header }
+    }
+
+    val lines = buildList {
+      referrals.mapTo(this) { referral ->
+        val attendedRows = attendanceByReferralId.getValue(referral.referralId)
+        val groupCodes = groupCodesByReferralId[referral.referralId].orEmpty()
+
+        val valuesBySession = attendedRows.groupBy {
+          SessionColumn(
+            moduleNumber = it.moduleNumber,
+            sessionNumber = it.sessionNumber,
+            sessionName = it.sessionName,
+          )
+        }.mapValues { (_, rows) ->
+          rows.map { "${it.groupCode} - ${it.sessionStartAt.toLocalDate()} - ${if (it.sessionIsCatchup) "Catch Up" else "Non-Catch Up"}" }
+            .distinct().sorted().joinToString(",")
+        }
+
+        buildList {
+          addAll(listOf(referral.licReqNo.orEmpty(), referral.crn))
+          addAll(List(groupCodeColumnCount) { groupCodes.getOrElse(it) { "" } })
+          addAll(
+            listOf(
+              referral.regionName,
+              attendedRows.countSessions { true },
+              // For each session type, main + catch-up adds up to that type's total
+              attendedRows.countSessions { it.sessionType == SessionType.GROUP.name },
+              attendedRows.countSessions { it.sessionType == SessionType.GROUP.name && !it.sessionIsCatchup },
+              attendedRows.countSessions { it.sessionType == SessionType.GROUP.name && it.sessionIsCatchup },
+              attendedRows.countSessions { it.sessionType == SessionType.ONE_TO_ONE.name },
+              attendedRows.countSessions { it.sessionType == SessionType.ONE_TO_ONE.name && !it.sessionIsCatchup },
+              attendedRows.countSessions { it.sessionType == SessionType.ONE_TO_ONE.name && it.sessionIsCatchup },
+            ),
+          )
+          sessionColumns.mapTo(this) { valuesBySession[it].orEmpty() }
+        }
+      }
     }
 
     return renderCsv(header, lines)
