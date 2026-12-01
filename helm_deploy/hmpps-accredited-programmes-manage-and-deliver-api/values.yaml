@@ -1,5 +1,6 @@
 generic-service:
   nameOverride: hmpps-accredited-programmes-manage-and-deliver-api
+  cronPrefixName: hmpps-accredited-programmes-mad-api
   productId: "HMPPS527" # productId for the product that this belongs too, i.e. DPS001, see README.md for details
 
   replicaCount: 4
