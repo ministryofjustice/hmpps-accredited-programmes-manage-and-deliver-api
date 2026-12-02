@@ -34,14 +34,15 @@ class CreateGroupTeamMemberFactory {
   )
 
   fun produceWithRandomValues(
-    personName: String? = null,
+    facilitatorForename: String? = null,
+    facilitatorSurname: String? = null,
     personCode: String? = null,
     ndeliusTeamName: String? = null,
     ndeliusTeamCode: String? = null,
     teamMemberType: CreateGroupTeamMemberType? = null,
   ): CreateGroupTeamMember = CreateGroupTeamMember(
-    facilitatorForename = personName?.split(" ").orEmpty().firstOrNull() ?: randomWord(1..2).toString(),
-    facilitatorSurname = personName?.split(" ").orEmpty().lastOrNull() ?: randomWord(1..2).toString(),
+    facilitatorForename = facilitatorForename ?: randomWord(1..2).toString(),
+    facilitatorSurname = facilitatorSurname ?: randomWord(1..2).toString(),
     facilitatorCode = personCode ?: randomUppercaseString(),
     teamName = ndeliusTeamName ?: randomWord(1..2).toString(),
     teamCode = ndeliusTeamCode ?: randomUppercaseString(),
