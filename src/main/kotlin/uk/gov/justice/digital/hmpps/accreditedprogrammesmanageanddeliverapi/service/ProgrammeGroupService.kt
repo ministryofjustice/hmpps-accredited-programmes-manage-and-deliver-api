@@ -1,6 +1,5 @@
 package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service
 
-import org.hibernate.Hibernate
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
@@ -524,8 +523,6 @@ class ProgrammeGroupService(
   fun getModuleSessionsForGroup(groupId: UUID): ProgrammeGroupModuleSessionsResponse {
     val group = programmeGroupRepository.findByIdOrNull(groupId)
       ?: throw NotFoundException("Group with id $groupId not found")
-
-    Hibernate.initialize(group.programmeGroupMemberships)
 
     val sessions = sessionRepository.findByProgrammeGroupId(groupId).filter { !it.isPlaceholder }
     val sessionsByModuleId = sessions.groupBy { it.moduleSessionTemplate.module.id }
