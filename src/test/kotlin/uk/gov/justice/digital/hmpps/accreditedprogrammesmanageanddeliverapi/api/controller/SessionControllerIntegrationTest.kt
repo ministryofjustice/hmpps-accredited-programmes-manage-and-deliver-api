@@ -3054,7 +3054,6 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         uri = "/session/${session.id}/session-facilitators",
         body = listOf(
           EditSessionFacilitatorRequest(
-            _facilitatorName = randomFullName().getNameAsString(),
             facilitatorForename = randomFullName().forename,
             facilitatorSurname = randomFullName().surname,
             facilitatorMiddleNames = randomFullName().middleNames,
