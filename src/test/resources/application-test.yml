@@ -17,12 +17,6 @@ app:
       shedlock:
         lock-most: PT1M # lock for max 1 minute
         lock-least: PT1M # lock at least for 1 minute
-    referral-names-updated:
-      cron: "0 0 1 * * *"  # every day at 1 AM
-      chunk-size: 100  # process referral records in chunks
-      shedlock:
-        lock-most: PT1M # lock for max 1 minute
-        lock-least: PT1M # lock at least for 1 minute
 
 spring:
   jpa:
@@ -70,7 +64,7 @@ hmpps:
       expected-render-result:
         path: /sar/sar-expected-render-result.html
       attachments-expected: false
-      expected-flyway-schema-version: 123
+      expected-flyway-schema-version: 124
       expected-jpa-entity-schema:
         path: /sar/entity-schema-snapshot.json
 

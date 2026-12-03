@@ -27,7 +27,6 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.create.CreateReferralStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.create.PopulatePersonalDetailsRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.AdminService
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.FacilitatorService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ReferralEventNumberResolverService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ReferralService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.AuthenticationUtils
@@ -47,7 +46,6 @@ class AdminController(
   private val referralService: ReferralService,
   private val authenticationUtils: AuthenticationUtils,
   private val referralEventNumberResolverService: ReferralEventNumberResolverService,
-  private val facilitatorService: FacilitatorService,
 ) {
   private val log = LoggerFactory.getLogger(this::class.java)
 

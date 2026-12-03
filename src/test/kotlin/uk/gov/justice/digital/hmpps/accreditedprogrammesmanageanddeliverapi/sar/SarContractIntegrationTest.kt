@@ -154,7 +154,8 @@ class SarContractIntegrationTest :
           reportingTeam = "Team A",
           regionName = "WIREMOCKED REGION",
           crn = getCrn(),
-          personName = "Test Person SAR",
+          personForename = "Test",
+          personSurname = "Person SAR",
           dateOfBirth = fixedDob,
           sentenceEndDate = fixedSentenceEndDate,
           licenceExpiryDate = fixedLicenceExpiryDate,
@@ -267,14 +268,16 @@ class SarContractIntegrationTest :
       deliveryLocationCode = "DLC001",
       teamMembers = listOf(
         CreateGroupTeamMemberFactory().produceWithRandomValues(
-          personName = "Deterministic Facilitator",
+          facilitatorForename = "Deterministic",
+          facilitatorSurname = "Facilitator",
           personCode = "FAC001",
           ndeliusTeamName = "Deterministic Team",
           ndeliusTeamCode = "TEAM001",
           teamMemberType = CreateGroupTeamMemberType.TREATMENT_MANAGER,
         ),
         CreateGroupTeamMemberFactory().produceWithRandomValues(
-          personName = "Deterministic Regular Facilitator",
+          facilitatorForename = "Deterministic",
+          facilitatorSurname = "Regular Facilitator",
           personCode = "FAC002",
           ndeliusTeamName = "Deterministic Team",
           ndeliusTeamCode = "TEAM001",
@@ -321,7 +324,8 @@ class SarContractIntegrationTest :
   override fun `SAR API should return expected data`() {
     setupTestData()
 
-    val response = sarIntegrationTestHelper.requestSarDataForCrn(getCrn(), webTestClient, SubjectAccessRequestContent::class.java)
+    val response =
+      sarIntegrationTestHelper.requestSarDataForCrn(getCrn(), webTestClient, SubjectAccessRequestContent::class.java)
     val normalizedActual = normalizeDynamicValues(sarIntegrationTestHelper.toJson(response))
 
     if (generateActual) {
@@ -341,7 +345,8 @@ class SarContractIntegrationTest :
     sarIntegrationTestHelper.stubFindLocationNameByNomisIdWith("PROPERTY BOX 1")
     sarIntegrationTestHelper.stubFindLocationNameByDpsIdWith("PROPERTY BOX 2")
 
-    val dataResponse = sarIntegrationTestHelper.requestSarDataForCrn(getCrn(), webTestClient, SubjectAccessRequestContent::class.java)
+    val dataResponse =
+      sarIntegrationTestHelper.requestSarDataForCrn(getCrn(), webTestClient, SubjectAccessRequestContent::class.java)
     val templateResponse = sarIntegrationTestHelper.requestSarTemplate(webTestClient)
 
     val renderResult = sarIntegrationTestHelper.renderServiceReport(
