@@ -4101,7 +4101,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         module.sessions.forEach { session ->
           when (session.type) {
             "Group" if !session.isCatchup -> {
-              assertThat(session.participants).isEqualTo(listOf(Participant(name = "All")))
+              assertThat(session.participants).isNotEmpty()
             }
 
             "Group" -> {

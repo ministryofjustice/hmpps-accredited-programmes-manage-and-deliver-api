@@ -527,12 +527,12 @@ class ProgrammeGroupService(
     val sessions = sessionRepository.findByProgrammeGroupId(groupId).filter { !it.isPlaceholder }
     val sessionsByModuleId = sessions.groupBy { it.moduleSessionTemplate.module.id }
 
+    val groupMemberCount = group.programmeGroupMemberships.size
+
     // Main group sessions show "All" rather than each person, so only the other sessions need an access check
     val accessByCrn = userAccessService.determineUserAccess(
       authenticationUtils.getUsername(),
-      sessions
-        .filterNot { it.sessionType == SessionType.GROUP && !it.isCatchup }
-        .flatMap { session -> session.attendees.map { it.referral.crn } },
+      sessions.filterNot { it.sessionType == SessionType.GROUP && !it.isCatchup && it.attendees.size == groupMemberCount }.flatMap { session -> session.attendees.map { it.referral.crn } },
     )
 
     val modules = group.accreditedProgrammeTemplate?.modules.orEmpty().map { module ->
@@ -561,7 +561,7 @@ class ProgrammeGroupService(
               session.endsAt.toLocalTime(),
               capitaliseMidday = true,
             ),
-            participants = if (session.sessionType == SessionType.GROUP && !session.isCatchup) {
+            participants = if (session.sessionType == SessionType.GROUP && !session.isCatchup && session.attendees.size == groupMemberCount) {
               listOf(Participant(name = "All"))
             } else {
               session.attendees.map {
