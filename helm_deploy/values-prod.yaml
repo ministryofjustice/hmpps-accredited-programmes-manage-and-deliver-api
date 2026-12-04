@@ -28,4 +28,7 @@ generic-service:
     # Set HMPPS_SAR_TEMPLATE_PATH here to promote a new version to prod, only after
     # it has been validated in dev + preprod and signed off by the SAR team.
 
+  generic-prometheus-alerts:
+    alertSeverityOverride: hmpps-accredited-programmes-manage-and-deliver-alerts-prod
+
 dataRefreshEnabled: true
