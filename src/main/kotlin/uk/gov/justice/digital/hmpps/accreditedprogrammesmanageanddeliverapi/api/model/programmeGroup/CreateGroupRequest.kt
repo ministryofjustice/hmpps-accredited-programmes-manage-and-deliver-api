@@ -76,12 +76,6 @@ data class CreateGroupRequest(
 )
 
 data class CreateGroupTeamMember(
-  @field:NotNull(message = "facilitator must not be null")
-  @param:JsonProperty("facilitator")
-  @get:JsonProperty("_facilitator")
-  @field:Schema(description = "The full name of the facilitator for the group")
-  var _facilitator: String,
-
   @field:Schema(
     example = "John",
     required = false,
@@ -132,12 +126,9 @@ data class CreateGroupTeamMember(
     description = "The full name of the facilitator.",
   )
   @get:JsonProperty("facilitator", required = true)
-  var facilitator: String
+  val facilitator: String
     get() = listOfNotNull(facilitatorForename, facilitatorMiddleNames, facilitatorSurname).filter { it.isNotBlank() }
       .joinToString(" ")
-    set(value) {
-      _facilitator = value
-    }
 }
 
 fun CreateGroupRequest.toEntity(
