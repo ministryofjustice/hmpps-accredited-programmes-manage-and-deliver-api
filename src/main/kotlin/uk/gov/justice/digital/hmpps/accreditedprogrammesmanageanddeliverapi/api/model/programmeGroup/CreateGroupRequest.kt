@@ -119,7 +119,17 @@ data class CreateGroupTeamMember(
   @get:JsonProperty("teamMemberType", required = true)
   @field:Schema(description = "The type of the facilitator for the group")
   var teamMemberType: CreateGroupTeamMemberType,
-)
+) {
+  @get:Schema(
+    example = "John Smith",
+    required = true,
+    description = "The full name of the facilitator.",
+  )
+  @get:JsonProperty("facilitator", required = true)
+  val facilitator: String
+    get() = listOfNotNull(facilitatorForename, facilitatorMiddleNames, facilitatorSurname).filter { it.isNotBlank() }
+      .joinToString(" ")
+}
 
 fun CreateGroupRequest.toEntity(
   region: String,
