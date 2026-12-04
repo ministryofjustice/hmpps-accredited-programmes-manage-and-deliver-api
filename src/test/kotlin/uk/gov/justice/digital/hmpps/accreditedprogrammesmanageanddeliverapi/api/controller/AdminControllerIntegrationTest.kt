@@ -29,8 +29,11 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.clie
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.RequirementStaff
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.Requirements
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntitySourcedFrom
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.PersonReferenceType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.CreateReferralStatusHistoryFactory
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.FindAndReferReferralDetailsFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.LicenceConditionFactory
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.NDeliusPersonalDetailsFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralSentenceReferenceRequestFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.RequirementFactory
@@ -417,6 +420,111 @@ class AdminControllerIntegrationTest : IntegrationTestBase() {
       .expectStatus().isEqualTo(HttpStatus.FORBIDDEN)
       .expectBody(object : ParameterizedTypeReference<ErrorResponse>() {})
       .returnResult().responseBody!!
+  }
+
+  @Test
+  fun `should recreate a missing referral from find and refer referral details`() {
+    // Given
+    val body = FindAndReferReferralDetailsFactory()
+      .withSourcedFromReferenceType(ReferralEntitySourcedFrom.REQUIREMENT)
+      .produce()
+    oasysApiStubs.stubSuccessfulPniResponse(body.personReference)
+    nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+      crn = body.personReference,
+      eventNumber = body.eventNumber,
+      sourcedFrom = body.sourcedFromReferenceType,
+    )
+    nDeliusApiStubs.stubPersonalDetailsResponseForCrn(
+      body.personReference,
+      NDeliusPersonalDetailsFactory()
+        .withCrn(body.personReference)
+        .withName(FullName(forename = "Recreated", surname = "Person"))
+        .produce(),
+    )
+
+    // When
+    val response = performRequestAndExpectStatusWithBody(
+      HttpMethod.POST,
+      "/admin/referral/create-referral",
+      object : ParameterizedTypeReference<CreateReferralResponse>() {},
+      body = body,
+      expectedResponseStatus = HttpStatus.OK.value(),
+    )
+
+    // Then
+    val referral = referralRepository.findByIdOrNull(response.referralId)!!
+    assertThat(referral.crn).isEqualTo(body.personReference)
+    assertThat(referral.eventId).isEqualTo(body.sourcedFromReference)
+    assertThat(referral.eventNumber).isEqualTo(body.eventNumber)
+    assertThat(referral.sourcedFrom).isEqualTo(body.sourcedFromReferenceType)
+    assertThat(referral.interventionName).isEqualTo(body.interventionName)
+    assertThat(referral.personForename).isEqualTo("Recreated")
+    assertThat(referral.personSurname).isEqualTo("Person")
+  }
+
+  @Test
+  fun `should return 409 when recreating a referral that already exists`() {
+    // Given
+    val existingReferral = ReferralEntityFactory()
+      .withSourcedFrom(ReferralEntitySourcedFrom.REQUIREMENT)
+      .produce()
+    testDataGenerator.createReferralWithStatusHistory(existingReferral)
+    val body = FindAndReferReferralDetailsFactory()
+      .withPersonReference(existingReferral.crn)
+      .withSourcedFromReference(existingReferral.eventId!!)
+      .withSourcedFromReferenceType(ReferralEntitySourcedFrom.REQUIREMENT)
+      .produce()
+
+    // When
+    val response = performRequestAndExpectStatusWithBody(
+      HttpMethod.POST,
+      "/admin/referral/create-referral",
+      object : ParameterizedTypeReference<ErrorResponse>() {},
+      body = body,
+      expectedResponseStatus = HttpStatus.CONFLICT.value(),
+    )
+
+    // Then
+    assertThat(response.developerMessage).contains(existingReferral.id.toString())
+    assertThat(referralRepository.findByCrn(existingReferral.crn)).hasSize(1)
+  }
+
+  @Test
+  fun `should return 400 when recreating a referral with a person reference type that is not CRN`() {
+    // Given
+    val body = FindAndReferReferralDetailsFactory()
+      .withPersonReferenceType(PersonReferenceType.NOMS)
+      .produce()
+
+    // When
+    val response = performRequestAndExpectStatusWithBody(
+      HttpMethod.POST,
+      "/admin/referral/create-referral",
+      object : ParameterizedTypeReference<ErrorResponse>() {},
+      body = body,
+      expectedResponseStatus = HttpStatus.BAD_REQUEST.value(),
+    )
+
+    // Then
+    assertThat(response.developerMessage).isEqualTo("Person reference type must be CRN but was NOMS")
+    assertThat(referralRepository.findByCrn(body.personReference)).isEmpty()
+  }
+
+  @Test
+  fun `return 403 when unauthorised on recreate referral request`() {
+    val body = FindAndReferReferralDetailsFactory().produce()
+
+    webTestClient
+      .method(HttpMethod.POST)
+      .uri("/admin/referral/create-referral")
+      .contentType(MediaType.APPLICATION_JSON)
+      .headers(setAuthorisation(roles = listOf("ROLE_OTHER")))
+      .accept(MediaType.APPLICATION_JSON)
+      .bodyValue(body)
+      .exchange()
+      .expectStatus().isEqualTo(HttpStatus.FORBIDDEN)
+
+    assertThat(referralRepository.findByCrn(body.personReference)).isEmpty()
   }
 
   private fun buildPopulatePersonalDetailsResponse(
