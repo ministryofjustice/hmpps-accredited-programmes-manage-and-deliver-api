@@ -449,7 +449,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
 
       // Stub PNI response with LDC subTotal >= 3 (threshold)
       val ldcWithHighSubTotal = Ldc(
-        score = 4,
+        score = 0,
         subTotal = 4, // >= 3, so hasLdc() should return true
       )
       oasysApiStubs.stubSuccessfulPniResponseWithLdc(referralEntity.crn, ldcWithHighSubTotal)
@@ -496,7 +496,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
 
       // Stub PNI response with LDC subTotal < 3 (threshold)
       val ldcWithLowSubTotal = Ldc(
-        score = 2,
+        score = 5,
         subTotal = 2, // < 3, so hasLdc() should return false
       )
       oasysApiStubs.stubSuccessfulPniResponseWithLdc(referralEntity.crn, ldcWithLowSubTotal)
@@ -836,6 +836,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         ),
         team = CodeDescription("TEAM001", "Primary Team"),
         probationDeliveryUnit = primaryPdu,
+        region = CodeDescription(code = "REGION001", description = "Test Region"),
         officeLocations = primaryOffices,
       )
 
@@ -1541,6 +1542,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
           code = "PDU001",
           description = "(Wiremocked) London PDU",
         ),
+        region = CodeDescription(code = "REGION001", description = "Test Region"),
         officeLocations = listOf(
           CodeDescription(code = "OFF001", description = "(Wiremocked) Waterloo Office"),
           CodeDescription(code = "OFF002", description = "(Wiremocked) Victoria Office"),

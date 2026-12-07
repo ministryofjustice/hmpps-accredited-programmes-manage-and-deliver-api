@@ -1,14 +1,15 @@
 package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.StatusUpdateResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.ClientResult
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.model.FindAndReferReferralDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.NDeliusIntegrationApiClient
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.ConflictException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntity
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.PersonReferenceType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.UserActivityType.UPDATE_REFERRAL_STATUS
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.create.CreateReferralStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.MessageHistoryRepository
@@ -198,25 +199,29 @@ class AdminService(
   }
 
   /**
-   * Refreshes personal details for a list of referrals where structured personal names are missing.
-   * If the provided list of referral IDs is empty, it retrieves all referral IDs that
-   * have null values for the person surname from the database.
+   * Recreates a referral that is missing from our system, e.g. deleted by accident or missed during the migration.
    *
-   * @param referralIds A list of referral IDs for which personal details need to be updated.
-   *                    If the list is empty, relevant IDs will be fetched from the repository.
-   * @return A [RefreshPersonalDetailsResult] containing the outcome of the refresh operation.
+   * Unlike the referral created domain event flow, this rejects referrals that already exist rather than
+   * returning the existing referral, and only accepts referrals with a CRN person reference.
    */
-  suspend fun refreshPersonalDetailsForReferralsWithMissingStructuredNames(referralIds: List<UUID>): RefreshPersonalDetailsResult {
-    log.debug("START refresh personal details for referrals with missing structured personal names: {}", referralIds)
-    val referralIdList = referralIds.ifEmpty {
-      withContext(Dispatchers.IO) {
-        referralRepository.findAllIdsWherePersonSurnameOrForenameIsUnknown()
-      }
+  fun createMissingReferral(findAndReferReferralDetails: FindAndReferReferralDetails): ReferralEntity {
+    require(findAndReferReferralDetails.personReferenceType == PersonReferenceType.CRN) {
+      "Person reference type must be ${PersonReferenceType.CRN} but was ${findAndReferReferralDetails.personReferenceType}"
     }
-    val refreshPersonalDetailsResult = refreshPersonalDetailsForReferrals(referralIdList)
-    log.debug("END refresh personal details for referrals with missing structured personal names: {}", referralIds)
 
-    return refreshPersonalDetailsResult
+    val existingReferral = referralRepository.findByCrnAndEventIdAndSourcedFrom(
+      crn = findAndReferReferralDetails.personReference,
+      eventId = findAndReferReferralDetails.sourcedFromReference,
+      sourcedFrom = findAndReferReferralDetails.sourcedFromReferenceType,
+    )
+    if (existingReferral != null) {
+      throw ConflictException(
+        "Referral already exists with id: ${existingReferral.id} for CRN: ${findAndReferReferralDetails.personReference}, " +
+          "sourced from reference: ${findAndReferReferralDetails.sourcedFromReference} and sourced from type: ${findAndReferReferralDetails.sourcedFromReferenceType}",
+      )
+    }
+
+    return referralService.createReferral(findAndReferReferralDetails)
   }
 
   private fun deleteReferralAndDependents(referral: ReferralEntity) {

@@ -18,15 +18,15 @@ class FacilitatorEntity(
   @Column(name = "id")
   var id: UUID? = null,
 
-  @param:NotNull
+  @NotNull
   @Column(name = "person_forename", nullable = false)
   var personForename: String,
 
-  @param:Nullable
+  @Nullable
   @Column(name = "person_middle_names")
   var personMiddleNames: String? = null,
 
-  @param:NotNull
+  @NotNull
   @Column(name = "person_surname", nullable = false)
   var personSurname: String,
 

@@ -24,18 +24,18 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.StatusUpdateResponse
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.UpdatePersonNameRequest
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.model.FindAndReferReferralDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.create.CreateReferralStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.create.PopulatePersonalDetailsRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.AdminService
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.FacilitatorService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ReferralEventNumberResolverService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ReferralService
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.RefreshPersonalDetailsResult
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.AuthenticationUtils
 import java.util.UUID
 
 data class PopulatePersonalDetailsResponse(val ids: List<String>)
+
+data class CreateReferralResponse(val referralId: UUID)
 
 /**
  * Controller for developer / admin operations - not for public (e.g. Web UI) use
@@ -49,7 +49,6 @@ class AdminController(
   private val referralService: ReferralService,
   private val authenticationUtils: AuthenticationUtils,
   private val referralEventNumberResolverService: ReferralEventNumberResolverService,
-  private val facilitatorService: FacilitatorService,
 ) {
   private val log = LoggerFactory.getLogger(this::class.java)
 
@@ -119,106 +118,6 @@ class AdminController(
     }
 
     return ResponseEntity.ok(PopulatePersonalDetailsResponse(ids = request.referralIds))
-  }
-
-  @Operation(
-    tags = ["Admin"],
-    summary = "Updates the structured personal names for referrals",
-    operationId = "updateReferralStructuredName",
-    description = """For the specified Referrals, re-fetch the 
-      |structured personal names from nDelius.
-      |
-      |If ID list in the request is empty or not specified, 
-      |all referrals with missing structured personal names will be updated.""",
-    responses = [
-      ApiResponse(
-        responseCode = "200",
-        description = "Update started (not completed, process is async)",
-      ),
-      ApiResponse(
-        responseCode = "400",
-        description = "Invalid request format or invalid UUID format",
-        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
-      ),
-      ApiResponse(
-        responseCode = "401",
-        description = "Unauthorized",
-        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
-      ),
-    ],
-    security = [SecurityRequirement(name = "bearerAuth")],
-  )
-  @PutMapping("/admin/referrals/person-names", consumes = [MediaType.APPLICATION_JSON_VALUE])
-  suspend fun updateReferralStructuredName(
-    @Parameter(
-      description = """IDs of the Referrals to update. 
-        |If IDs empty or not specified, all referrals with missing structured personal names will be updated.""",
-      required = true,
-    )
-    @RequestBody request: UpdatePersonNameRequest,
-  ): ResponseEntity<RefreshPersonalDetailsResult> {
-    val referralIdList = request.ids
-    log.info("Received request to update referral structured personal names for IDs: {}", referralIdList)
-    var result = RefreshPersonalDetailsResult(successIds = referralIdList)
-    CoroutineScope(dispatcher).launch {
-      try {
-        result = adminService.refreshPersonalDetailsForReferralsWithMissingStructuredNames(referralIdList)
-      } catch (e: Exception) {
-        log.error("Error during background processing of update referral structured personal names", e)
-      }
-    }
-
-    return ResponseEntity.ok(result)
-  }
-
-  @Operation(
-    tags = ["Admin"],
-    summary = "Updates the structured personal names for facilitators",
-    operationId = "updateFacilitatorStructuredName",
-    description = """For the specified Facilitators, re-fetch the 
-      |structured personal names from nDelius.
-      |
-      |If ID list in the request is empty or not specified, 
-      |all facilitators with missing structured personal names will be updated.""",
-    responses = [
-      ApiResponse(
-        responseCode = "200",
-        description = "Update started (not completed, process is async)",
-      ),
-      ApiResponse(
-        responseCode = "400",
-        description = "Invalid request format or invalid UUID format",
-        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
-      ),
-      ApiResponse(
-        responseCode = "401",
-        description = "Unauthorized",
-        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
-      ),
-    ],
-    security = [SecurityRequirement(name = "bearerAuth")],
-  )
-  @PutMapping("/admin/facilitators/person-names", consumes = [MediaType.APPLICATION_JSON_VALUE])
-  suspend fun updateFacilitatorStructuredName(
-    @Parameter(
-      description = """IDs of the Facilitators to update. 
-        |If IDs empty or not specified, all facilitators with missing structured personal names will be updated.""",
-      required = true,
-    )
-    @RequestBody request: UpdatePersonNameRequest,
-  ): ResponseEntity<RefreshPersonalDetailsResult> {
-    val facilitatorIdList = request.ids
-    log.info("Received request to update facilitator structured personal names for IDs: {}", facilitatorIdList)
-    var result = RefreshPersonalDetailsResult(successIds = facilitatorIdList)
-    CoroutineScope(dispatcher).launch {
-      try {
-        result = facilitatorService.updatePersonName(facilitatorIdList)
-      } catch (e: Exception) {
-        log.error("Error during background processing of update facilitator structured personal names", e)
-      }
-    }
-
-    return ResponseEntity.ok(result)
   }
 
   @Operation(
@@ -352,5 +251,52 @@ class AdminController(
   fun resolveReferralEventNumbers(): ResponseEntity<Void> {
     referralEventNumberResolverService.resolveAllEventNumbers()
     return ResponseEntity.ok().build()
+  }
+
+  @Operation(
+    tags = ["Admin"],
+    summary = "Recreate missing referral",
+    operationId = "createMissingReferral",
+    description = """Create the specified missing referral from the Find and Refer referral details.
+      |
+      |This is useful when a referral may have been deleted by accident or is missing from our db from the IM migration.
+      |It uses the same process as a referral created from a domain event, so personal details, sentence details, cohort,
+      |LDC status and reporting location are all fetched from nDelius and OASys.
+      |
+      |If a referral already exists for the CRN, sourced from reference and sourced from type, a 409 is returned.
+      |
+      |Please note the person reference type must be CRN and the CRN must exist in nDelius or this will not work.""",
+    responses = [
+      ApiResponse(
+        responseCode = "200",
+        description = "Referral created successfully",
+      ),
+      ApiResponse(
+        responseCode = "400",
+        description = "Invalid request format or person reference type is not CRN",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+      ApiResponse(
+        responseCode = "401",
+        description = "Unauthorized",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+      ApiResponse(
+        responseCode = "409",
+        description = "The referral already exists",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+    ],
+    security = [SecurityRequirement(name = "bearerAuth")],
+  )
+  @PostMapping("/admin/referral/create-referral", consumes = [MediaType.APPLICATION_JSON_VALUE])
+  fun createReferral(
+    @RequestBody request: FindAndReferReferralDetails,
+  ): ResponseEntity<CreateReferralResponse> {
+    log.info("Received request to recreate referral for CRN: ${request.personReference} and sourced from reference: ${request.sourcedFromReference}")
+    val referral = adminService.createMissingReferral(request)
+    log.info("Recreate referral request complete, referral id: ${referral.id}")
+
+    return ResponseEntity.ok(CreateReferralResponse(referralId = referral.id!!))
   }
 }

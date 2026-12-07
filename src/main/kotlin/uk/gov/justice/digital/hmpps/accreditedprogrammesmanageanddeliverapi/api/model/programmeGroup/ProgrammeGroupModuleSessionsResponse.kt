@@ -51,10 +51,10 @@ data class ProgrammeGroupModuleSessionsResponseGroupModule(
 
   @field:Schema(
     description = "Object containing the start date text",
-    required = true,
+    required = false,
     example = "Estimated date of Getting started one-to-ones: Thursday 21 May 2026",
   )
-  val startDateText: StartDateText,
+  val startDateText: StartDateText?,
 
   @field:Schema(
     description = "The text to display on the schedule button",

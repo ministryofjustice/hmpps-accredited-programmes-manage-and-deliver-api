@@ -32,6 +32,10 @@ Most software can be installed using [homebrew](https://brew.sh/).
 - **Build**: Gradle
 - **Containerization**: Docker
 
+Hibernate uses annotation-only mappings; XML mappings are disabled and the JAXB runtime is excluded
+because of CVE-2026-92877. Adding XML mappings or JAXB processing requires reassessing this exclusion
+and using a patched JAXB release.
+
 ## Running the application locally
 
 The application comes with a `local` spring profile that includes default settings for running locally. This is not
@@ -329,6 +333,47 @@ Configuration is provided via environment variables and spring configuration fil
 - **SQS**: Queue configuration for domain events
 - **OAuth**: Client credentials for HMPPS Auth integration
 - **API clients**: Configuration for downstream API calls
+
+### Feature flags
+
+Feature flags live in [hmpps-feature-flags](https://github.com/ministryofjustice/hmpps-feature-flags) (Flipt), in the
+`accredited-programmes-community` namespace, with a separate set of flags per environment in
+`flags/<env>/accredited-programmes-community/features.yml`. Dev and preprod flags can be changed in the Flipt UI, prod
+flags only by a PR to that repo.
+
+- The app reads flags from the Flipt instance in `FLIPT_URL`, set in `helm_deploy/values-<env>.yaml`. Without it,
+  when running locally and in tests, every flag is disabled. To use the dev flags locally, set `FLIPT_URL` to
+  `https://feature-toggles-dev.hmpps.service.justice.gov.uk`.
+- A flag that can't be evaluated, including one that doesn't exist in that environment, is treated as disabled.
+- Flags are listed in `FeatureFlag` and checked with `FeatureFlagService.isEnabled`. In integration tests, turn one on
+  with `whenever(featureFlagService.isEnabled(FLAG)).thenReturn(true)`.
+
+### Subject Access Request (SAR) template versioning
+
+The SAR report is rendered from a versioned Mustache template under
+`src/main/resources/sar/templates/` (`V1__sar_template.mustache`,
+`V2__sar_template.mustache`, ...). The active template is chosen by the
+`hmpps.sar.template.path` property, which defaults to the **lowest/safest**
+version and is overridable per environment via the `HMPPS_SAR_TEMPLATE_PATH`
+environment variable (set in `helm_deploy/values-<env>.yaml`).
+
+**⚠️ Before changing the SAR data model:** any change to the data shown in a SAR
+(new/renamed/removed fields) must be agreed with the **SAR team** in advance to
+confirm it is SAR-able and the collator can render it.
+
+**To ship a SAR change:**
+
+1. Agree the fields with the SAR team.
+2. Add a **new** template version (e.g. copy `V2__` to `V3__`) and edit the new
+   file — never edit a version that is already live in prod.
+3. If the data (not just layout) changes, add the matching `V{n}` response DTO +
+   mapping (and any new repository query), and branch the service on a feature
+   flag so existing behaviour is unchanged by default.
+4. Update the expected-render test fixture
+   (`src/test/resources/sar/sar-expected-render-result.html`).
+5. Roll out by pointing `HMPPS_SAR_TEMPLATE_PATH` at the new version in **dev →
+   preprod → prod**, validating with the SAR team at each step. Roll back by
+   pointing the env var back at the previous version.
 
 ## API Documentation
 

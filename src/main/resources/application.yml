@@ -17,10 +17,6 @@ sentry:
   send-default-pii: false
 
 app:
-  features:
-    lao-access-check-enabled: ${LAO_ACCESS_CHECK_ENABLED:false}
-    exclusion-access-check-enabled: ${EXCLUSION_ACCESS_CHECK_ENABLED:false}
-
   scheduling:
     referral-details-updated:
       cron: "${REFERRAL_DETAILS_UPDATED_CRON:0 0 1 * * *}"  # default every day at 1 AM
@@ -56,6 +52,9 @@ spring:
   jpa:
     open-in-view: false
     generate-ddl: false
+    properties:
+      hibernate:
+        xml_mapping_enabled: false
     hibernate:
       ddl-auto: none
 
@@ -115,7 +114,11 @@ hmpps:
   sar:
     additionalAccessRole: ROLE_ACCREDITED_PROGRAMMES_MANAGE_AND_DELIVER_API__ACPMAD_UI_WR
     template:
-      path: /sar_template.mustache
+      # Default (safest) template version. Override per environment via the
+      # HMPPS_SAR_TEMPLATE_PATH env var to promote a newer version (e.g. V2).
+      # Any SAR data-model change must be agreed with the SAR team in advance
+      # and shipped as a new versioned template rather than editing V1 in place.
+      path: /sar/templates/V1__sar_template.mustache
       enabled: true
 
 max-response-in-memory-size-bytes: 750000

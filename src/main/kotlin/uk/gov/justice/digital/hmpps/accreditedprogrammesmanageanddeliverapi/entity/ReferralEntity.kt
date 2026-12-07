@@ -14,6 +14,7 @@ import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import jakarta.persistence.OrderBy
 import jakarta.persistence.Table
+import jakarta.persistence.Transient
 import jakarta.validation.constraints.NotNull
 import org.springframework.data.annotation.CreatedBy
 import org.springframework.data.annotation.CreatedDate
@@ -35,7 +36,7 @@ class ReferralEntity(
   @Column(name = "id")
   var id: UUID? = null,
 
-  @param:NotNull
+  @NotNull
   @Column(name = "person_forename", nullable = false)
   var personForename: String,
 
@@ -43,7 +44,7 @@ class ReferralEntity(
   @Column(name = "person_middle_names")
   var personMiddleNames: String? = null,
 
-  @param:NotNull
+  @NotNull
   @Column(name = "person_surname", nullable = false)
   var personSurname: String,
 
@@ -178,7 +179,17 @@ class ReferralEntity(
   @Column(name = "updated_at")
   @LastModifiedDate
   var updatedAt: LocalDateTime = LocalDateTime.now(),
-)
+
+  // The date and time of the first attended pre-group one-to-one session, used as the Actual Start Date
+  // for the requirement/licence condition in nDelius. Set once and never overwritten.
+  @Nullable
+  @Column(name = "actual_start_date")
+  var actualStartDate: LocalDateTime? = null,
+) {
+  @get:Transient
+  val personName: String
+    get() = listOfNotNull(personForename, personMiddleNames, personSurname).filter { it.isNotBlank() }.joinToString(" ")
+}
 
 enum class ReferralEntitySourcedFrom(val displayName: String) {
   REQUIREMENT("Requirement"),

@@ -78,76 +78,77 @@ jobs:
       environment: 'dev'
       app_version: '${{ needs.build.outputs.app_version }}'
 
-  e2e-tests:
-    name: Run E2E tests against dev
-    needs:
-      - deploy_dev
-    timeout-minutes: 60
-    runs-on: [ self-hosted, Linux, X64, hmpps-github-actions-runner ]
-    env:
-      MANAGE_AND_DELIVER_URL: https://accredited-programmes-manage-and-deliver-dev.hmpps.service.justice.gov.uk
-      HMPPS_COMMUNITY_AUTH_USERNAME: ${{ secrets.HMPPS_COMMUNITY_AUTH_USERNAME }}
-      HMPPS_COMMUNITY_AUTH_PASSWORD: ${{ secrets.HMPPS_COMMUNITY_AUTH_PASSWORD }}
-    steps:
-      - name: Checkout main repo
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-
-      - name: Checkout e2e tests repo
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          repository: ministryofjustice/hmpps-accredited-programmes-manage-and-deliver-e2e-tests
-          path: hmpps-accredited-programmes-manage-and-deliver-e2e-tests
-          ref: main
-
-      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
-        with:
-          node-version: lts/*
-
-      - name: SLSA Supply Chain Security
-        uses: ministryofjustice/devsecops-actions/sca/slsa@7dc13c20e2bf541b8a77fa1320a04983b18846f6 # v1.6.0
-
-      - name: Install dependencies
-        working-directory: ./hmpps-accredited-programmes-manage-and-deliver-e2e-tests
-        run: npm ci
-
-      - name: Install Playwright Browsers
-        working-directory: ./hmpps-accredited-programmes-manage-and-deliver-e2e-tests
-        run: npx playwright install
-
-      - name: Run Playwright tests
-        id: playwright-tests
-        working-directory: ./hmpps-accredited-programmes-manage-and-deliver-e2e-tests
-        run: npx playwright test
-
-      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
-        if: ${{ !cancelled() }}
-        with:
-          name: playwright-report-${{ github.run_id }}
-          path: hmpps-accredited-programmes-manage-and-deliver-e2e-tests/playwright-report/
-          retention-days: 30
-
-      - name: Send a failure slack message
-        if: failure()
-        uses: slackapi/slack-github-action@af78098f536edbc4de71162a307590698245be95
-        with:
-          method: chat.postMessage
-          token: ${{ secrets.HMPPS_SRE_SLACK_BOT_TOKEN }}
-          payload: |
-            channel: hmpps_accredited_programmes_manage_and_deliver_alerts
-            text: "E2E Tests Failed"
-            blocks:
-              - type: "section"
-                text:
-                  type: "mrkdwn"
-                  text: ":x: *E2E Tests Failed*\n\n*Repository:* ${{ github.repository }}\n*Workflow:* ${{ github.workflow }}\n\n:page_facing_up: Playwright report available in workflow artifacts"
-              - type: "divider"
-              - type: "actions"
-                elements:
-                  - type: "button"
-                    text:
-                      type: "plain_text"
-                      text: "View Workflow"
-                    url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+# We are disabling these for now as they are not bringing value as we can not currently test any referral journeys
+#  e2e-tests:
+#    name: Run E2E tests against dev
+#    needs:
+#      - deploy_dev
+#    timeout-minutes: 60
+#    runs-on: [ self-hosted, Linux, X64, hmpps-github-actions-runner ]
+#    env:
+#      MANAGE_AND_DELIVER_URL: https://accredited-programmes-manage-and-deliver-dev.hmpps.service.justice.gov.uk
+#      HMPPS_COMMUNITY_AUTH_USERNAME: ${{ secrets.HMPPS_COMMUNITY_AUTH_USERNAME }}
+#      HMPPS_COMMUNITY_AUTH_PASSWORD: ${{ secrets.HMPPS_COMMUNITY_AUTH_PASSWORD }}
+#    steps:
+#      - name: Checkout main repo
+#        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+#
+#      - name: Checkout e2e tests repo
+#        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+#        with:
+#          repository: ministryofjustice/hmpps-accredited-programmes-manage-and-deliver-e2e-tests
+#          path: hmpps-accredited-programmes-manage-and-deliver-e2e-tests
+#          ref: main
+#
+#      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+#        with:
+#          node-version: lts/*
+#
+#      - name: SLSA Supply Chain Security
+#        uses: ministryofjustice/devsecops-actions/sca/slsa@7dc13c20e2bf541b8a77fa1320a04983b18846f6 # v1.6.0
+#
+#      - name: Install dependencies
+#        working-directory: ./hmpps-accredited-programmes-manage-and-deliver-e2e-tests
+#        run: npm ci
+#
+#      - name: Install Playwright Browsers
+#        working-directory: ./hmpps-accredited-programmes-manage-and-deliver-e2e-tests
+#        run: npx playwright install
+#
+#      - name: Run Playwright tests
+#        id: playwright-tests
+#        working-directory: ./hmpps-accredited-programmes-manage-and-deliver-e2e-tests
+#        run: npx playwright test
+#
+#      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+#        if: ${{ !cancelled() }}
+#        with:
+#          name: playwright-report-${{ github.run_id }}
+#          path: hmpps-accredited-programmes-manage-and-deliver-e2e-tests/playwright-report/
+#          retention-days: 30
+#
+#      - name: Send a failure slack message
+#        if: failure()
+#        uses: slackapi/slack-github-action@af78098f536edbc4de71162a307590698245be95
+#        with:
+#          method: chat.postMessage
+#          token: ${{ secrets.HMPPS_SRE_SLACK_BOT_TOKEN }}
+#          payload: |
+#            channel: hmpps_accredited_programmes_manage_and_deliver_alerts
+#            text: "E2E Tests Failed"
+#            blocks:
+#              - type: "section"
+#                text:
+#                  type: "mrkdwn"
+#                  text: ":x: *E2E Tests Failed*\n\n*Repository:* ${{ github.repository }}\n*Workflow:* ${{ github.workflow }}\n\n:page_facing_up: Playwright report available in workflow artifacts"
+#              - type: "divider"
+#              - type: "actions"
+#                elements:
+#                  - type: "button"
+#                    text:
+#                      type: "plain_text"
+#                      text: "View Workflow"
+#                    url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   deploy_preprod:
     name: Deploy to pre-production environment
@@ -217,42 +218,6 @@ jobs:
 
           echo "Approval Link: $APPROVAL_LINK"
           echo "approval_link=$APPROVAL_LINK" >> $GITHUB_OUTPUT
-      - name: Send Slack notification
-        run: |
-          # Prepare the JSON payload
-          PAYLOAD=$(jq -n \
-            --arg link "${{ steps.approval-link.outputs.approval_link }}" \
-            --arg slack_user "${{ steps.slack-mapping.outputs.slack_user_id }}" \
-            --arg pr_name "${{ steps.pr-info.outputs.pr_title }}" \
-            --arg pr_number "${{ steps.pr-info.outputs.pr_number }}" \
-            --arg github_user "${{ github.actor }}" \
-            --arg repo "${{ github.repository }}" \
-            '{
-              link_to_approval_step: $link,
-              developer_to_tag_slack_user_id: $slack_user,
-              human_readable_pr_name: $pr_name,
-              pr_number: $pr_number,
-              github_username: $github_user,
-              repository: $repo,
-              timestamp: now
-            }')
-
-          # Send the webhook request
-          curl -X POST \
-            -H "Content-Type: application/json" \
-            -d "$PAYLOAD" \
-            "${{ secrets.SLACK_WEBHOOK_URL }}" \
-            --fail \
-            --show-error \
-            --silent
-
-          if [[ $? -eq 0 ]]; then
-            echo "✅ Slack notification sent successfully"
-          else
-            echo "❌ Failed to send Slack notification"
-            echo "Please check the GH_TO_SLACK_MAPPING variable for user "${{ github.actor }}" and SLACK_WEBHOOK_URL secret."
-            exit 1
-          fi
       - name: Generate pending prod release changelog
         id: changelog
         continue-on-error: true
@@ -291,28 +256,46 @@ jobs:
             echo "$CHANGELOG"
             echo "__CHANGELOG_EOF__"
           } >> "$GITHUB_OUTPUT"
-      - name: Post pending prod release changelog to Slack
-        if: steps.changelog.outputs.deployment_changelog != ''
-        uses: slackapi/slack-github-action@af78098f536edbc4de71162a307590698245be95
-        with:
-          method: chat.postMessage
-          token: ${{ secrets.HMPPS_SRE_SLACK_BOT_TOKEN }}
-          payload: |
-            channel: hmpps_accredited_programmes_manage_and_deliver_alerts
-            text: "Changes pending production deploy"
-            blocks:
-              - type: "header"
-                text:
-                  type: "plain_text"
-                  text: ":memo: Pending production release"
-              - type: "section"
-                text:
-                  type: "mrkdwn"
-                  text: ${{ toJSON(steps.changelog.outputs.deployment_changelog) }}
-              - type: "context"
-                elements:
-                  - type: "mrkdwn"
-                    text: "Repository: ${{ github.repository }} · Version: `${{ needs.build.outputs.app_version }}`"
+      - name: Send Slack notification
+        env:
+          CHANGELOG: ${{ steps.changelog.outputs.deployment_changelog || 'No changelog available' }}
+        run: |
+          # Prepare the JSON payload
+          PAYLOAD=$(jq -n \
+            --arg changelog "$CHANGELOG" \
+            --arg link "${{ steps.approval-link.outputs.approval_link }}" \
+            --arg slack_user "${{ steps.slack-mapping.outputs.slack_user_id }}" \
+            --arg pr_name "${{ steps.pr-info.outputs.pr_title }}" \
+            --arg pr_number "${{ steps.pr-info.outputs.pr_number }}" \
+            --arg github_user "${{ github.actor }}" \
+            --arg repo "${{ github.repository }}" \
+            '{
+              link_to_approval_step: $link,
+              developer_to_tag_slack_user_id: $slack_user,
+              human_readable_pr_name: $pr_name,
+              pr_number: $pr_number,
+              github_username: $github_user,
+              repository: $repo,
+              deployment_changelog: $changelog,
+              timestamp: now
+            }')
+
+          # Send the webhook request
+          curl -X POST \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "${{ secrets.SLACK_WEBHOOK_URL }}" \
+            --fail \
+            --show-error \
+            --silent
+
+          if [[ $? -eq 0 ]]; then
+            echo "✅ Slack notification sent successfully"
+          else
+            echo "❌ Failed to send Slack notification"
+            echo "Please check the GH_TO_SLACK_MAPPING variable for user "${{ github.actor }}" and SLACK_WEBHOOK_URL secret."
+            exit 1
+          fi
   deploy_prod:
     name: Deploy to production environment
     needs:

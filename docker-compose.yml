@@ -24,7 +24,7 @@ services:
       - DELIUS_CLIENT_CLIENT-SECRET=delius-auth-api-client
 
   auth-db:
-    image: postgres:18
+    image: postgres:19
     networks:
       - hmpps
     restart: no
@@ -129,7 +129,6 @@ services:
       - AUDIT_SQS_QUEUE_URL=http://localhost:9999
       - AUDIT_SERVICE_NAME=queue
       - SENTRY_ENVIRONMENT=local
-      - ENABLE_EXCLUDED_REFERRALS=true
     depends_on:
       hmpps-auth:
         condition: service_healthy
