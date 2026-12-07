@@ -30,9 +30,9 @@ generic-service:
   scheduledDowntime:
     enabled: true
 
-  generic-prometheus-alerts:
-    businessHoursOnly: true
-    alertSeverityOverride: hmpps-accredited-programmes-manage-and-deliver-alerts-nonprod
+generic-prometheus-alerts:
+  businessHoursOnly: true
+  alertSeverityOverride: hmpps-accredited-programmes-manage-and-deliver-alerts-nonprod
 
 dataRefreshEnabled: false
 
