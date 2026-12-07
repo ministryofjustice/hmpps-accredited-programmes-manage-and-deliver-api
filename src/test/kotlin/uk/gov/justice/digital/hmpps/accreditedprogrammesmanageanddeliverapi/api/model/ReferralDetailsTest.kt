@@ -19,7 +19,9 @@ class ReferralDetailsTest {
     val result = referralDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John William Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.forename).isEqualTo("John")
+    assertThat(result.middleNames).isEqualTo("William")
   }
 
   @Test
@@ -35,7 +37,9 @@ class ReferralDetailsTest {
     val result = referralDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.forename).isEqualTo("John")
+    assertThat(result.middleNames).isNull()
   }
 
   @Test
@@ -51,6 +55,8 @@ class ReferralDetailsTest {
     val result = referralDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.forename).isEqualTo("John")
+    assertThat(result.middleNames).isEqualTo(" ")
   }
 }

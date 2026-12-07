@@ -4,23 +4,17 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.FacilitatorEntity
 
 @Schema(
   description = "Request to edit the facilitators for a session",
 )
 data class EditSessionFacilitatorRequest(
-  @get:JsonProperty("facilitatorForename", required = false)
-  @field:Schema(description = "The forename of the facilitator for the group")
-  var facilitatorForename: String?,
-
-  @get:JsonProperty("facilitatorSurname", required = false)
-  @field:Schema(description = "The surname of the facilitator for the group")
-  var facilitatorSurname: String?,
-
-  @get:JsonProperty("facilitatorMiddleNames", required = false)
-  @field:Schema(description = "The middle names of the facilitator for the group")
-  var facilitatorMiddleNames: String?,
+  @NotNull(message = "facilitatorName must not be null")
+  @get:JsonProperty("facilitatorName", required = true)
+  @Schema(description = "The full name of the facilitator for the group")
+  var facilitatorName: PersonName,
 
   @NotNull(message = "facilitatorCode must not be null")
   @NotBlank(message = "facilitatorCode must not be blank")
@@ -42,9 +36,9 @@ data class EditSessionFacilitatorRequest(
 )
 
 fun EditSessionFacilitatorRequest.toFacilitatorEntity(): FacilitatorEntity = FacilitatorEntity(
-  personForename = facilitatorForename,
-  personMiddleNames = facilitatorMiddleNames,
-  personSurname = facilitatorSurname,
+  personForename = facilitatorName.forename,
+  personMiddleNames = facilitatorName.middleNames,
+  personSurname = facilitatorName.surname,
   ndeliusPersonCode = facilitatorCode,
   ndeliusTeamCode = teamCode,
   ndeliusTeamName = teamName,

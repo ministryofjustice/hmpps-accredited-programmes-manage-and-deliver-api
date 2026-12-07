@@ -8,6 +8,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.LocationFilterValues
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AmOrPm
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AttendanceAndSessionNotes
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.CreateGroupRequest
@@ -266,7 +267,11 @@ class ProgrammeGroupService(
     val memberships = programmeGroupMembershipService.getActiveGroupMemberships(groupId)
     val groupMembers = memberships.map { membership ->
       GroupMember(
-        name = membership.referral.personName,
+        name = PersonName(
+          forename = membership.referral.personForename,
+          middleNames = membership.referral.personMiddleNames,
+          surname = membership.referral.personSurname,
+        ),
         crn = membership.referral.crn,
         referralId = membership.referral.id!!,
       )
@@ -565,11 +570,15 @@ class ProgrammeGroupService(
               capitaliseMidday = true,
             ),
             participants = if (session.sessionType == SessionType.GROUP && !session.isCatchup && session.attendees.size == groupMemberCount) {
-              listOf(Participant(name = "All"))
+              listOf(Participant(name = PersonName(forename = "All", surname = "All")))
             } else {
               session.attendees.map {
                 Participant(
-                  name = it.personName,
+                  name = PersonName(
+                    forename = it.personForename,
+                    middleNames = it.personMiddleNames,
+                    surname = it.personSurname,
+                  ),
                   crn = it.referral.crn,
                   isLimitedAccessOffender = accessByCrn[it.referral.crn]?.isLimitedAccessOffender ?: false,
                   isExcluded = accessByCrn[it.referral.crn]?.isExcluded ?: false,
@@ -827,7 +836,11 @@ class ProgrammeGroupService(
 
       val access = accessByCrn[attendee.referral.crn]
       AttendanceAndSessionNotes(
-        name = attendee.personName,
+        name = PersonName(
+          forename = attendee.personForename,
+          middleNames = attendee.personMiddleNames,
+          surname = attendee.personSurname,
+        ),
         referralId = attendee.referralId,
         crn = attendee.referral.crn,
         lao = access?.isLimitedAccessOffender ?: false,
@@ -850,9 +863,24 @@ class ProgrammeGroupService(
         capitaliseMidday = true,
       ),
       unformattedEndDate = session.endsAt,
-      scheduledToAttend = accessGrantedAttendees.map { it.personName },
-      facilitators = session.sessionFacilitators.sortedBy { it.facilitator.personSurname }
-        .map { "${it.facilitator.personForename} ${it.facilitator.personSurname}" },
+      scheduledToAttend = accessGrantedAttendees.map {
+        PersonName(
+          forename = it.personForename,
+          middleNames = it.personMiddleNames,
+          surname = it.personSurname,
+        )
+      },
+      facilitators = session.sessionFacilitators.sortedBy {
+        it.facilitator.personSurname
+        it.facilitator.personForename
+      }
+        .map {
+          PersonName(
+            forename = it.facilitator.personForename,
+            surname = it.facilitator.personSurname,
+            middleNames = it.facilitator.personMiddleNames,
+          )
+        },
       attendanceAndSessionNotes = attendanceAndSessionNotes,
     )
   }

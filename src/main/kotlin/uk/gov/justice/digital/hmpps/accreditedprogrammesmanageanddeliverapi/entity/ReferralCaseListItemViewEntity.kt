@@ -26,8 +26,16 @@ class ReferralCaseListItemViewEntity(
   var crn: String,
 
   @NotNull
-  @Column(name = "person_name")
-  var personName: String,
+  @Column(name = "person_forename")
+  var personForename: String,
+
+  @Nullable
+  @Column(name = "person_middle_names")
+  var personMiddleNames: String? = null,
+
+  @NotNull
+  @Column(name = "person_surname")
+  var personSurname: String,
 
   @Nullable
   @Column(name = "sex")

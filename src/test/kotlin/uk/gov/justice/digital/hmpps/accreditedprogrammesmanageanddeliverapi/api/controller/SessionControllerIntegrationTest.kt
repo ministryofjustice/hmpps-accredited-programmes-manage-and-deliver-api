@@ -26,6 +26,7 @@ import org.springframework.http.MediaType
 import org.springframework.web.reactive.function.BodyInserters
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.EditSessionDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ErrorResponse
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.RescheduleSessionDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.Session
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.UpdateSessionAttendeesRequest
@@ -173,7 +174,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response.number).isEqualTo(sessionEntity.sessionNumber)
       assertThat(response.referrals).isNotEmpty()
       assertThat(response.referrals.size).isEqualTo(1)
-      assertThat(response.referrals[0].personName).isEqualTo(sessionEntity.attendees[0].personName)
+      assertThat(response.referrals[0].personName.forename).isEqualTo(sessionEntity.attendees[0].personForename)
+      assertThat(response.referrals[0].personName.surname).isEqualTo(sessionEntity.attendees[0].personSurname)
       assertThat(response.referrals[0].id).isEqualTo(sessionEntity.attendees[0].referral.id)
       assertThat(response.referrals[0].cohort).isNotNull()
       assertThat(response.referrals[0].crn).isEqualTo(sessionEntity.attendees[0].referral.crn)
@@ -1758,9 +1760,9 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           MemberDtoFactory().produce(
             code = it.facilitatorCode,
             name = FullName(
-              forename = it.facilitatorForename!!,
-              surname = it.facilitatorSurname!!,
-              middleNames = it.facilitatorSurname,
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
             ),
           )
         }.toMutableList()
@@ -1803,9 +1805,9 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           NDeliusUserTeamMembersFactory().produce(
             code = it.facilitatorCode,
             name = FullName(
-              forename = it.facilitatorForename!!,
-              surname = it.facilitatorSurname!!,
-              middleNames = it.facilitatorSurname,
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
             ),
           )
         }.toMutableList()
@@ -1845,9 +1847,9 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           NDeliusUserTeamMembersFactory().produce(
             code = it.facilitatorCode,
             name = FullName(
-              forename = it.facilitatorForename!!,
-              surname = it.facilitatorSurname!!,
-              middleNames = it.facilitatorSurname,
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
             ),
           )
         }.toMutableList()
@@ -1895,7 +1897,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).isNotNull
-      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personName}: Pre-group one-to-one")
+      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personForename} ${attendee.personSurname}: Pre-group one-to-one")
     }
 
     @Test
@@ -1907,9 +1909,9 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           NDeliusUserTeamMembersFactory().produce(
             code = it.facilitatorCode,
             name = FullName(
-              forename = it.facilitatorForename!!,
-              surname = it.facilitatorSurname!!,
-              middleNames = it.facilitatorSurname,
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
             ),
           )
         }.toMutableList()
@@ -1957,7 +1959,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).isNotNull
-      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personName}: Post-programme review")
+      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personForename} ${attendee.personSurname}: Post-programme review")
     }
 
     @Test
@@ -1969,9 +1971,9 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           NDeliusUserTeamMembersFactory().produce(
             code = it.facilitatorCode,
             name = FullName(
-              forename = it.facilitatorForename!!,
-              surname = it.facilitatorSurname!!,
-              middleNames = it.facilitatorSurname,
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
             ),
           )
         }.toMutableList()
@@ -2019,7 +2021,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).isNotNull
-      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personName}: Getting started one-to-one")
+      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personForename} ${attendee.personSurname}: Getting started one-to-one")
     }
 
     @Test
@@ -2062,9 +2064,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
     val facilitatorRequest = List(2) {
       EditSessionFacilitatorRequest(
-        facilitatorForename = randomFullName().forename,
-        facilitatorSurname = randomFullName().surname,
-        facilitatorMiddleNames = randomFullName().middleNames,
+        facilitatorName = PersonName(
+          forename = randomFullName().forename,
+          surname = randomFullName().surname,
+          middleNames = randomFullName().middleNames,
+        ),
         facilitatorCode = randomAlphanumericString(),
         teamName = randomAlphanumericString(),
         teamCode = randomUppercaseString(),
@@ -2190,9 +2194,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       val editSessionFacilitatorRequest = listOf(
         EditSessionFacilitatorRequest(
-          facilitatorForename = randomFullName().forename,
-          facilitatorSurname = randomFullName().surname,
-          facilitatorMiddleNames = randomFullName().middleNames,
+          facilitatorName = PersonName(
+            forename = randomFullName().forename,
+            surname = randomFullName().surname,
+            middleNames = randomFullName().middleNames,
+          ),
           facilitatorCode = randomAlphanumericString(),
           teamName = randomAlphanumericString(),
           teamCode = randomUppercaseString(),
@@ -2683,7 +2689,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       assertThat(person).satisfies(
         { assertThat(it.referralId).isEqualTo(attendee.referralId) },
-        { assertThat(it.name).isEqualTo(attendee.personName) },
+        { assertThat(it.name.forename).isEqualTo(attendee.personForename) },
+        { assertThat(it.name.surname).isEqualTo(attendee.personSurname) },
         { assertThat(it.crn).isEqualTo(attendee.referral.crn) },
         { assertThat(it.sessionNotes).isEqualTo("Latest test session notes") },
         { assertThat(it.sessionNotesCreatedByFullName).isEqualTo(userFullName) },
@@ -2826,7 +2833,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.personName).isEqualTo(referral.personName)
+      assertThat(response.personName.forename).isEqualTo(referral.personForename)
+      assertThat(response.personName.surname).isEqualTo(referral.personSurname)
       assertThat(response.moduleName).isEqualTo(session.moduleName)
       assertThat(response.sessionName).isEqualTo(session.sessionName)
       assertThat(response.sessionNumber).isEqualTo(session.sessionNumber)
@@ -2882,7 +2890,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.personName).isEqualTo(referral.personName)
+      assertThat(response.personName.forename).isEqualTo(referral.personForename)
+      assertThat(response.personName.surname).isEqualTo(referral.personSurname)
       assertThat(response.sessionNotes).isNull()
     }
 
@@ -2949,7 +2958,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.personName).isEqualTo(referral.personName)
+      assertThat(response.personName.forename).isEqualTo(referral.personForename)
+      assertThat(response.personName.surname).isEqualTo(referral.personSurname)
       assertThat(response.sessionNotes).isEqualTo("Latest updated notes")
     }
 
@@ -3054,9 +3064,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         uri = "/session/${session.id}/session-facilitators",
         body = listOf(
           EditSessionFacilitatorRequest(
-            facilitatorForename = randomFullName().forename,
-            facilitatorSurname = randomFullName().surname,
-            facilitatorMiddleNames = randomFullName().middleNames,
+            facilitatorName = PersonName(
+              forename = randomFullName().forename,
+              surname = randomFullName().surname,
+              middleNames = randomFullName().middleNames,
+            ),
             facilitatorCode = randomAlphanumericString(),
             teamName = randomAlphanumericString(),
             teamCode = randomUppercaseString(),

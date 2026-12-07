@@ -24,6 +24,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ErrorResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.OffenceCohort
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AllocateToGroupRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AllocateToGroupResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AmOrPm
@@ -59,7 +60,6 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.clie
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusRegionWithMembers
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeam
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeams
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.getNameAsString
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.GroupsByRegionResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.PagedProgrammeDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.randomUppercaseString
@@ -1687,7 +1687,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       assertThat(foundReferral.programmeGroupMemberships.first().programmeGroup.id).isEqualTo(group.id)
       // Check that we have added the PoP to the session attendees list
       val attendeeList =
-        foundReferral.programmeGroupMemberships.first().programmeGroup.sessions.flatMap { sessionEntity -> sessionEntity.attendees.map { it.personName } }
+        foundReferral.programmeGroupMemberships.first().programmeGroup.sessions.flatMap { sessionEntity -> sessionEntity.attendees.map { "${it.personForename} ${it.personSurname}" } }
       assertThat(attendeeList).allMatch { attendeeList.contains(it) }
       verifyReferralStatusUpdateEventSent()
     }
@@ -1872,8 +1872,8 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       assertThat(currentGroupMembership.programmeGroup.id).isEqualTo(group.id)
       val nonPlaceHolderIndividualSessions =
         currentGroupMembership.programmeGroup.sessions.filter { !it.isPlaceholder && it.sessionType == SessionType.ONE_TO_ONE }
-      assertThat(nonPlaceHolderIndividualSessions.map { sessionEntity -> sessionEntity.attendees.map { it.personName } }).isNotIn(
-        foundReferral.personName,
+      assertThat(nonPlaceHolderIndividualSessions.map { sessionEntity -> sessionEntity.attendees.map { it.personSurname } }).isNotIn(
+        foundReferral.personSurname,
       )
 
       wiremock.verify(3, postRequestedFor(urlEqualTo("/appointments")))
@@ -1886,7 +1886,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       assertThat(foundReferral.programmeGroupMemberships.first().programmeGroup.id).isEqualTo(group.id)
       // Check that we have added the PoP to the session attendees list
       val attendeeList =
-        foundReferral.programmeGroupMemberships.first().programmeGroup.sessions.flatMap { sessionEntity -> sessionEntity.attendees.map { it.personName } }
+        foundReferral.programmeGroupMemberships.first().programmeGroup.sessions.flatMap { sessionEntity -> sessionEntity.attendees.map { "${it.personForename} ${it.personSurname}" } }
       assertThat(attendeeList).allMatch { attendeeList.contains(it) }
     }
 
@@ -2150,9 +2150,9 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
 
       // Check that all future sessions associated with group and person are removed
       val remainingAttendeeNames = foundReferral.programmeGroupMemberships.first().programmeGroup.sessions
-        .flatMap { session -> session.attendees.map { it.personName } }
+        .flatMap { session -> session.attendees.map { it.personSurname } }
 
-      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personName)
+      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personSurname)
       val foundSession = sessionRepository.findByIdOrNull(session.id!!)
       assertThat(foundSession).isNull()
       // Validate that associated ndelius appointments have been removed from the DB
@@ -2248,9 +2248,9 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
 
       // validate that past session attendances are left intact for this referral
       val remainingAttendeeNames = foundReferral.programmeGroupMemberships.first().programmeGroup.sessions
-        .flatMap { session -> session.attendees.map { it.personName } }
+        .flatMap { session -> session.attendees.map { it.personSurname } }
 
-      assertThat(remainingAttendeeNames).contains(foundReferral.personName)
+      assertThat(remainingAttendeeNames).contains(foundReferral.personSurname)
     }
 
     @Test
@@ -2307,9 +2307,9 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       // Then
       // Check that all future sessions associated with group and person are removed
       val remainingAttendeeNames = foundReferral.programmeGroupMemberships.first().programmeGroup.sessions
-        .flatMap { session -> session.attendees.map { it.personName } }
+        .flatMap { session -> session.attendees.map { it.personSurname } }
 
-      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personName)
+      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personSurname)
       // Validate our future individual non placeholder session has been removed
       val foundSession = sessionRepository.findByIdOrNull(session.id!!)
       assertThat(foundSession).isNull()
@@ -2377,9 +2377,9 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       // Then
       // Check that all future sessions associated with group and person are removed
       val remainingAttendeeNames = foundReferral.programmeGroupMemberships.first().programmeGroup.sessions
-        .flatMap { session -> session.attendees.map { it.personName } }
+        .flatMap { session -> session.attendees.map { it.personSurname } }
 
-      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personName)
+      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personSurname)
       // Validate our future group catchup session has been removed
       val foundSession = sessionRepository.findByIdOrNull(session.id!!)
       assertThat(foundSession).isNull()
@@ -2458,13 +2458,13 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       // Then
       // Check that all future sessions associated with group and person are removed
       val remainingAttendeeNames = foundReferral.programmeGroupMemberships.first().programmeGroup.sessions
-        .flatMap { session -> session.attendees.map { it.personName } }
+        .flatMap { session -> session.attendees.map { it.personSurname } }
 
-      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personName)
+      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personSurname)
       // Validate our future group catchup session has not been removed
       val foundSession = sessionRepository.findByIdOrNull(session.id!!)
       assertThat(foundSession).isNotNull
-      assertThat(foundSession!!.attendees.map { it.personName }).doesNotContain(referralToRemove.personName)
+      assertThat(foundSession!!.attendees.map { it.personSurname }).doesNotContain(referralToRemove.personSurname)
       // Validate that associated ndelius appointments have been removed from the DB
       val foundNdeliusAppointment = nDeliusAppointmentRepository.findBySessionId(session.id!!)
       assertThat(foundNdeliusAppointment).isEmpty()
@@ -2551,13 +2551,13 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       // Then
       // Check that all future sessions associated with group don't contain removed attendee
       val remainingAttendeeNames = foundReferral.programmeGroupMemberships.first().programmeGroup.sessions
-        .flatMap { session -> session.attendees.map { it.personName } }
+        .flatMap { session -> session.attendees.map { it.personSurname } }
 
-      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personName)
+      assertThat(remainingAttendeeNames).doesNotContain(foundReferral.personSurname)
       assertThat(sessionRepository.findByIdOrNull(sessionToRemove.id!!)).isNull()
       val retrieveSessionToKeep = sessionRepository.findByIdOrNull(sessionToKeep.id!!)
       assertThat(retrieveSessionToKeep).isNotNull
-      assertThat(retrieveSessionToKeep!!.attendees.map { it.personName }).doesNotContain(referralToRemove.personName)
+      assertThat(retrieveSessionToKeep!!.attendees.map { it.personSurname }).doesNotContain(referralToRemove.personSurname)
       // Validate that associated ndelius appointments have been removed from the DB
       val foundNdeliusAppointment = nDeliusAppointmentRepository.findBySessionId(sessionToRemove.id!!)
       assertThat(foundNdeliusAppointment).isEmpty()
@@ -3050,7 +3050,8 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).hasSize(members.size + members2.size)
-      assertThat(response.first().personName).isEqualTo(members.first().name.getNameAsString())
+      assertThat(response.first().personName.forename).isEqualTo(members.first().name.forename)
+      assertThat(response.first().personName.surname).isEqualTo(members.first().name.surname)
       assertThat(response.first().personCode).isEqualTo(members.first().code)
     }
 
@@ -3140,7 +3141,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).isNotNull
-      assertThat(response).isEqualTo("${sessionTemplate.name} for ${referral.personName} has been added.")
+      assertThat(response).isEqualTo("${sessionTemplate.name} for ${referral.personForename} ${referral.personSurname} has been added.")
       val retrievedSession =
         sessionRepository.findByModuleSessionTemplateIdAndProgrammeGroupId(sessionTemplate.id!!, group.id!!)
           .sortedByDescending { it.createdAt }.first()
@@ -3150,7 +3151,8 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         .isEqualTo("Default facilitator surname")
       assertThat(retrievedSession.locationName).isEqualTo(group.deliveryLocationName)
       assertThat(retrievedSession.attendees).hasSize(1)
-      assertThat(retrievedSession.attendees[0].personName).isEqualTo(referral.personName)
+      assertThat(retrievedSession.attendees[0].personForename).isEqualTo(referral.personForename)
+      assertThat(retrievedSession.attendees[0].personSurname).isEqualTo(referral.personSurname)
       wiremock.verify(2, postRequestedFor(urlEqualTo("/appointments")))
       assertThat(nDeliusAppointmentRepository.findBySessionId(retrievedSession.id!!)).isNotNull
     }
@@ -3190,7 +3192,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
           .sortedByDescending { it.createdAt }.first()
       assertThat(retrievedSession.locationName).isEqualTo(group.deliveryLocationName)
       assertThat(retrievedSession.attendees).hasSize(1)
-      assertThat(retrievedSession.attendees[0].personName).isEqualTo(referral.personName)
+      assertThat(retrievedSession.attendees[0].personSurname).isEqualTo(referral.personSurname)
       wiremock.verify(2, postRequestedFor(urlEqualTo("/appointments")))
       assertThat(nDeliusAppointmentRepository.findBySessionId(retrievedSession.id!!)).isNotNull
     }
@@ -3225,7 +3227,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).isNotNull
-      assertThat(response).isEqualTo("${sessionTemplate.name} catch-up for ${referral.personName} has been added.")
+      assertThat(response).isEqualTo("${sessionTemplate.name} catch-up for ${referral.personForename} ${referral.personSurname} has been added.")
       val retrievedSession =
         sessionRepository.findByModuleSessionTemplateIdAndProgrammeGroupId(sessionTemplate.id!!, group.id!!)
           .sortedByDescending { it.createdAt }.first()
@@ -3235,7 +3237,8 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         .isEqualTo("Default facilitator surname")
       assertThat(retrievedSession.locationName).isEqualTo(group.deliveryLocationName)
       assertThat(retrievedSession.attendees).hasSize(1)
-      assertThat(retrievedSession.attendees[0].personName).isEqualTo(referral.personName)
+      assertThat(retrievedSession.attendees[0].personForename).isEqualTo(referral.personForename)
+      assertThat(retrievedSession.attendees[0].personSurname).isEqualTo(referral.personSurname)
       assertThat(retrievedSession.isCatchup).isTrue
       wiremock.verify(2, postRequestedFor(urlEqualTo("/appointments")))
       assertThat(nDeliusAppointmentRepository.findBySessionId(retrievedSession.id!!)).isNotNull
@@ -3870,9 +3873,9 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         referral1.crn,
         referral2.crn,
       )
-      assertThat(response.groupMembers.map { it.name }).containsExactlyInAnyOrder(
-        referral1.personName,
-        referral2.personName,
+      assertThat(response.groupMembers.map { it.name.surname }).containsExactlyInAnyOrder(
+        referral1.personSurname,
+        referral2.personSurname,
       )
       assertThat(response.groupMembers.map { it.referralId }).containsExactlyInAnyOrder(
         referral1.id,
@@ -4118,7 +4121,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       assertThat(catchupSessions).hasSize(1)
       assertThat(nonCatchupSessions).hasSize(21)
       assertThat(catchupSessions.single().name)
-        .isEqualTo("${referral.personName} (${referral.crn}): ${sessionTemplate.name} catch-up")
+        .isEqualTo("${referral.personForename} ${referral.personSurname} (${referral.crn}): ${sessionTemplate.name} catch-up")
 
       response.modules.forEach { module ->
         module.sessions.forEach { session ->
@@ -4129,14 +4132,25 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
 
             "Group" -> {
               assertThat(session.participants).isNotEmpty()
-              assertThat(session.participants).doesNotContain(Participant(name = "All"))
+              assertThat(session.participants).doesNotContain(
+                Participant(
+                  name = PersonName(
+                    forename = "All",
+                    surname = "All",
+                  ),
+                ),
+              )
             }
 
             "Individual" -> {
               assertThat(session.participants).isNotEmpty().hasSize(1)
               assertThat(session.participants[0]).isEqualTo(
                 Participant(
-                  name = referral.personName,
+                  name = PersonName(
+                    forename = referral.personForename,
+                    surname = referral.personSurname,
+                    middleNames = referral.personMiddleNames,
+                  ),
                   crn = referral.crn,
                   isLimitedAccessOffender = false,
                   isExcluded = false,
@@ -4340,9 +4354,17 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response.date).isEqualTo(LocalDate.of(2126, 6, 3))
       assertThat(response.time).isEqualTo("9:30am to midday")
       assertThat(response.unformattedEndDate).isEqualTo(LocalDateTime.of(2126, 6, 3, 12, 0))
-      assertThat(response.scheduledToAttend).isEqualTo(groupWithAllocation.sessions.first().attendees.map { it.personName })
+      assertThat(response.scheduledToAttend).isEqualTo(
+        groupWithAllocation.sessions.first().attendees.map {
+          PersonName(
+            forename = it.personForename,
+            surname = it.personSurname,
+            middleNames = it.personMiddleNames,
+          )
+        },
+      )
       assertThat(response.facilitators).hasSize(1)
-      assertThat(response.facilitators.first()).isEqualTo("${group.groupFacilitators.first().facilitator.personForename} ${group.groupFacilitators.first().facilitator.personSurname}")
+      assertThat(response.facilitators.first().surname).isEqualTo(group.groupFacilitators.first().facilitator.personSurname)
       assertThat(response.attendanceAndSessionNotes).hasSize(1)
       assertThat(response.attendanceAndSessionNotes)
         .filteredOn { it.crn == groupWithAllocation.programmeGroupMemberships.first().crn }
@@ -4672,7 +4694,10 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val authorisedLao = response.attendanceAndSessionNotes.first { it.crn == authorisedLaoReferral.crn }
       assertThat(authorisedLao.lao).isTrue
       assertThat(authorisedLao.isExcluded).isFalse
-      assertThat(authorisedLao.name).isEqualTo(authorisedLaoReferral.personName)
+      assertThat(authorisedLao.name).isNotNull()
+      assertThat(authorisedLao.name.forename).isEqualTo(authorisedLaoReferral.personForename)
+      assertThat(authorisedLao.name.surname).isEqualTo(authorisedLaoReferral.personSurname)
+      assertThat(authorisedLao.name.middleNames).isEqualTo(authorisedLaoReferral.personMiddleNames)
     }
 
     @Test

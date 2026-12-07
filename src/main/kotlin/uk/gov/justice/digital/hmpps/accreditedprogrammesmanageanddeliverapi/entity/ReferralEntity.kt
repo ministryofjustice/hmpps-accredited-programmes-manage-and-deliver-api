@@ -36,17 +36,17 @@ class ReferralEntity(
   @Column(name = "id")
   var id: UUID? = null,
 
-  @Nullable
-  @Column(name = "person_forename")
-  var personForename: String? = null,
+  @NotNull
+  @Column(name = "person_forename", nullable = false)
+  var personForename: String,
 
   @Nullable
   @Column(name = "person_middle_names")
   var personMiddleNames: String? = null,
 
-  @Nullable
-  @Column(name = "person_surname")
-  var personSurname: String? = null,
+  @NotNull
+  @Column(name = "person_surname", nullable = false)
+  var personSurname: String,
 
   @NotNull
   @Column(name = "crn")

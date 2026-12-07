@@ -81,16 +81,16 @@ data class CreateGroupTeamMember(
     required = false,
     description = "The forename of the facilitator for the group.",
   )
-  @get:JsonProperty("facilitatorForename", required = false)
-  val facilitatorForename: String? = null,
+  @get:JsonProperty("facilitatorForename", required = true)
+  val facilitatorForename: String,
 
   @field:Schema(
     example = "Smith",
     required = false,
     description = "The surname of the facilitator for the group.",
   )
-  @get:JsonProperty("facilitatorSurname", required = false)
-  val facilitatorSurname: String? = null,
+  @get:JsonProperty("facilitatorSurname", required = true)
+  val facilitatorSurname: String,
 
   @field:Schema(
     example = "William",
@@ -119,17 +119,7 @@ data class CreateGroupTeamMember(
   @get:JsonProperty("teamMemberType", required = true)
   @field:Schema(description = "The type of the facilitator for the group")
   var teamMemberType: CreateGroupTeamMemberType,
-) {
-  @get:Schema(
-    example = "John Smith",
-    required = true,
-    description = "The full name of the facilitator.",
-  )
-  @get:JsonProperty("facilitator", required = true)
-  val facilitator: String
-    get() = listOfNotNull(facilitatorForename, facilitatorMiddleNames, facilitatorSurname).filter { it.isNotBlank() }
-      .joinToString(" ")
-}
+)
 
 fun CreateGroupRequest.toEntity(
   region: String,
