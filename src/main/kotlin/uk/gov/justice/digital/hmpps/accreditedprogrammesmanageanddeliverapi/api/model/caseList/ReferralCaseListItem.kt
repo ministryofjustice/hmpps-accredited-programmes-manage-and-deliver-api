@@ -30,7 +30,7 @@ data class ReferralCaseListItem(
 fun ReferralCaseListItemViewEntity.toApi(isLimitedAccessOffender: Boolean? = false, isExcluded: Boolean = false) = ReferralCaseListItem(
   referralId = referralId,
   crn = crn,
-  personName = PersonName(forename = personForename!!, middleNames = personMiddleNames, surname = personSurname!!),
+  personName = PersonName(forename = personForename, middleNames = personMiddleNames, surname = personSurname),
   sex = sex,
   referralStatus = ReferralStatusUtils.formatStatus(status),
   statusLabelColour = statusLabelColour,

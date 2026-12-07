@@ -23,8 +23,24 @@ fun getReferralCaseListItemSpecification(
   }
 
   caseReferenceNumberOrPersonName?.let {
+    val searchPattern = "%$caseReferenceNumberOrPersonName%".lowercase()
     predicates.add(
       criteriaBuilder.or(
+        criteriaBuilder.like(
+          criteriaBuilder.lower(
+            criteriaBuilder.concat(
+              criteriaBuilder.concat(
+                criteriaBuilder.concat(
+                  criteriaBuilder.concat(root.get<String>("personForename"), " "),
+                  root.get<String>("personMiddleNames"),
+                ),
+                " ",
+              ),
+              root.get<String>("personSurname"),
+            ),
+          ),
+          searchPattern,
+        ),
         criteriaBuilder.like(
           criteriaBuilder.lower(
             criteriaBuilder.concat(
@@ -32,11 +48,11 @@ fun getReferralCaseListItemSpecification(
               root.get<String>("personSurname"),
             ),
           ),
-          "%$caseReferenceNumberOrPersonName%".lowercase(),
+          searchPattern,
         ),
         criteriaBuilder.like(
           criteriaBuilder.lower(root.get("crn")),
-          "%$caseReferenceNumberOrPersonName%".lowercase(),
+          searchPattern,
         ),
       ),
     )

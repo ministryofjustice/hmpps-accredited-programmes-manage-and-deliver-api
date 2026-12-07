@@ -25,17 +25,17 @@ class ReferralCaseListItemViewEntity(
   @Column(name = "crn")
   var crn: String,
 
-  @param:Nullable
+  @NotNull
   @Column(name = "person_forename")
-  var personForename: String? = null,
+  var personForename: String,
 
-  @param:Nullable
+  @Nullable
   @Column(name = "person_middle_names")
   var personMiddleNames: String? = null,
 
-  @param:Nullable
+  @NotNull
   @Column(name = "person_surname")
-  var personSurname: String? = null,
+  var personSurname: String,
 
   @Nullable
   @Column(name = "sex")

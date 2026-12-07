@@ -37,17 +37,16 @@ class ReferralCaseListItemService(
     val offenceCohortAndLdcPairs = cohorts?.map { cohort ->
       ProgrammeGroupCohort.toOffenceTypeAndLdc(cohort)
     } ?: emptyList()
-    criteria.offenceCohortAndLdcPairs = offenceCohortAndLdcPairs
+    val modifiedCriteria = criteria.copy(offenceCohortAndLdcPairs = offenceCohortAndLdcPairs)
 
-    val isFilteredCaseList = isFilterApplied(criteria)
+    val isFilteredCaseList = isFilterApplied(modifiedCriteria)
     val userRegionNames = userService.getUserRegionNames(username)
 
     // Normalise the status filters once so both the main query and the otherTabCount query
     // receive the same DB-compatible values (e.g. "Breach" -> "Breach (non-attendance)").
     val normalisedStatuses = criteria.statuses?.mapNotNull { ReferralStatusUtils.unformatStatus(it) }
-    criteria.statuses = normalisedStatuses
-
-    val referralsPage = getReferralCaseList(criteria)
+    val normalisedStatusesModifiedCriteria = modifiedCriteria.copy(statuses = normalisedStatuses)
+    val referralsPage = getReferralCaseList(normalisedStatusesModifiedCriteria)
 
     // Fetch Limited Access Offender (LAO) status for all distinct case reference numbers (CRNs)
     val caseReferenceNumbers = referralsPage.content.map { it.crn }.distinct()
@@ -57,7 +56,7 @@ class ReferralCaseListItemService(
       if (isFilteredCaseList) {
         val crnMatchesSearch = !caseReferenceNumberOrPersonName.isNullOrEmpty() &&
           referral.crn.contains(caseReferenceNumberOrPersonName, ignoreCase = true)
-        val hasOtherFilters = hasFiltersOtherThanSearch(criteria)
+        val hasOtherFilters = hasFiltersOtherThanSearch(normalisedStatusesModifiedCriteria)
         val shouldSkipExclusionFilter = crnMatchesSearch && !hasOtherFilters
 
         if (!shouldSkipExclusionFilter) {
@@ -85,8 +84,10 @@ class ReferralCaseListItemService(
       referralsPage.totalElements - (referralsPage.content.size - referralCaseListItems.size).toLong(),
     )
 
-    criteria.openOrClosed = if (criteria.openOrClosed == OpenOrClosed.OPEN) OpenOrClosed.CLOSED else OpenOrClosed.OPEN
-    val otherTabCount = getReferralCaseList(criteria).totalElements
+    val otherTabOpenOrClosedModifiedCriteria =
+      if (criteria.openOrClosed == OpenOrClosed.OPEN) OpenOrClosed.CLOSED else OpenOrClosed.OPEN
+    val otherTabCount =
+      getReferralCaseList(normalisedStatusesModifiedCriteria.copy(openOrClosed = otherTabOpenOrClosedModifiedCriteria)).totalElements
 
     return CaseListReferrals(referralsToReturn, otherTabCount.toInt(), this.getCaseListFilterData(userRegionNames))
   }
