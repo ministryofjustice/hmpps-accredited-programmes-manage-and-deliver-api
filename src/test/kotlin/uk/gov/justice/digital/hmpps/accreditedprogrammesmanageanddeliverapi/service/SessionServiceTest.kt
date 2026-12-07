@@ -3298,8 +3298,8 @@ class SessionServiceTest {
     assertThat(result.referrals).hasSize(1)
     assertThat(result.referrals.first().personName.forename).isEqualTo(personForename)
     assertThat(result.referrals.first().personName.surname).isEqualTo(personSurname)
-    assertThat(result.referrals.first().isExcluded).isNull()
-    assertThat(result.referrals.first().isLimitedAccessOffender).isNull()
+    assertThat(result.referrals.first().isExcluded).isFalse()
+    assertThat(result.referrals.first().isLimitedAccessOffender).isFalse()
 
     verify(exactly = 1) { sessionRepository.findById(sessionEntity.id!!) }
     verify(exactly = 1) { authenticationUtils.getUsername() }
@@ -3402,8 +3402,8 @@ class SessionServiceTest {
     assertThat(result.attendees).hasSize(1)
     assertThat(result.attendees.first().name.forename).isEqualTo(personForename)
     assertThat(result.attendees.first().name.surname).isEqualTo(personSurname)
-    assertThat(result.attendees.first().isExcluded).isNull()
-    assertThat(result.attendees.first().isLimitedAccessOffender).isNull()
+    assertThat(result.attendees.first().isExcluded).isFalse()
+    assertThat(result.attendees.first().isLimitedAccessOffender).isFalse()
 
     verify(exactly = 1) { sessionRepository.findById(sessionEntity.id!!) }
     verify(exactly = 1) { programmeGroupMembershipRepository.findAllActiveByProgrammeGroupId(sessionEntity.programmeGroup.id!!) }

@@ -498,9 +498,9 @@ class EntityFactoriesTest {
     val facilitator = FacilitatorEntityFactory().produce()
 
     assertThat(facilitator.id).isNull()
-    assertThat(facilitator.personForename).isNull()
+    assertThat(facilitator.personForename).isNotNull()
     assertThat(facilitator.personMiddleNames).isNull()
-    assertThat(facilitator.personSurname).isNull()
+    assertThat(facilitator.personSurname).isNotNull()
     assertThat(facilitator.ndeliusPersonCode).isNotNull()
     assertThat(facilitator.ndeliusTeamCode).isNotNull()
     assertThat(facilitator.ndeliusTeamName).isNotNull()

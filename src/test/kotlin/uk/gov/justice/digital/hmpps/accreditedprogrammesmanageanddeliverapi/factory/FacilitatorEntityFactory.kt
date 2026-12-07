@@ -15,7 +15,7 @@ class FacilitatorEntityFactory {
   private var ndeliusTeamCode: String = randomAlphanumericString()
   private var ndeliusTeamName: String = randomWord(4..6).toString()
 
-  fun withId(id: UUID?) = apply { this.id }
+  fun withId(id: UUID?) = apply { this.id = id }
   fun withPersonForename(personForename: String) = apply { this.personForename = personForename }
   fun withPersonSurname(personSurname: String) = apply { this.personSurname = personSurname }
   fun withPersonMiddleNames(personMiddleNames: String?) = apply { this.personMiddleNames = personMiddleNames }
