@@ -3151,7 +3151,8 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         .isEqualTo("Default facilitator surname")
       assertThat(retrievedSession.locationName).isEqualTo(group.deliveryLocationName)
       assertThat(retrievedSession.attendees).hasSize(1)
-      assertThat(retrievedSession.attendees[0].personName).isEqualTo(referral.personName)
+      assertThat(retrievedSession.attendees[0].personForename).isEqualTo(referral.personForename)
+      assertThat(retrievedSession.attendees[0].personSurname).isEqualTo(referral.personSurname)
       wiremock.verify(2, postRequestedFor(urlEqualTo("/appointments")))
       assertThat(nDeliusAppointmentRepository.findBySessionId(retrievedSession.id!!)).isNotNull
     }

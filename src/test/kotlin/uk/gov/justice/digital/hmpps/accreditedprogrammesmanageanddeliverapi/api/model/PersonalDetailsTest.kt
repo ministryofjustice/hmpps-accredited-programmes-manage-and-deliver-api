@@ -16,10 +16,12 @@ class PersonalDetailsTest {
       .produce()
 
     // When
-    val result = personalDetails.name
+    val result = personalDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John William Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.middleNames).isEqualTo("William")
+    assertThat(result.forename).isEqualTo("John")
   }
 
   @Test
@@ -32,10 +34,12 @@ class PersonalDetailsTest {
       .produce()
 
     // When
-    val result = personalDetails.name
+    val result = personalDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.middleNames).isNull()
+    assertThat(result.forename).isEqualTo("John")
   }
 
   @Test
@@ -48,8 +52,9 @@ class PersonalDetailsTest {
       .produce()
 
     // When
-    val result = personalDetails.name
-
-    assertThat(result).isEqualTo("John Smith")
+    val result = personalDetails.personName
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.middleNames).isEqualTo(" ")
+    assertThat(result.forename).isEqualTo("John")
   }
 }
