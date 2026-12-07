@@ -33,6 +33,8 @@ class SecurityConfiguration {
           "/api.yml",
           "/info",
           "/swagger-ui.html",
+          // Called by the retry DLQ cronjob from inside the cluster, blocked externally by the ingress
+          "/queue-admin/retry-all-dlqs",
           // All seeding endpoints (referrals, groups, health). The whole /dev/seed controller is
           // dev-only, gated by @Profile("seeding") which must never be enabled in prod/pre-prod.
           "/dev/seed/**",
