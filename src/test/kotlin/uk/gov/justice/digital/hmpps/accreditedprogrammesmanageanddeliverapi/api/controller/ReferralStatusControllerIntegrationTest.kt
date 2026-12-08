@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralOnProgrammeStatus
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralWithStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralCohortHistoryFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralStatusHistoryEntityFactory
@@ -198,6 +199,137 @@ class ReferralStatusControllerIntegrationTest : IntegrationTestBase() {
       // Then
       assertThat(response.currentStatus).isEqualTo("On programme")
       assertThat(response.isOnProgramme).isTrue()
+    }
+  }
+
+  @Nested
+  @DisplayName("Get referrals with status history endpoint")
+  inner class GetReferralsWithStatusHistory {
+    @Test
+    fun `should return 200 with single referral and its status history`() {
+      // Given
+      val referralEntity = ReferralEntityFactory().produce()
+      val statusHistory = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.of(2025, 9, 24, 15, 0))
+        .produce(
+          referralEntity,
+          referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ASSESSMENT)!!,
+        )
+      val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
+
+      testDataGenerator.createReferralWithFields(
+        referralEntity,
+        listOf(statusHistory, cohortHistory),
+      )
+
+      val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
+
+      // When
+      val response = webTestClient
+        .method(HttpMethod.GET)
+        .uri("/crn/${savedReferral.crn}/status-history")
+        .accept(MediaType.APPLICATION_JSON)
+        .headers(setAuthorisation(roles = listOf(readOnlyRole)))
+        .exchange()
+        .expectStatus().isOk
+        .expectBodyList(ReferralWithStatusHistory::class.java)
+        .returnResult().responseBody!!
+
+      // Then
+      assertThat(response).hasSize(1)
+      val referralWithHistory = response[0]
+      assertThat(referralWithHistory.id).isEqualTo(savedReferral.id)
+      assertThat(referralWithHistory.crn).isEqualTo(savedReferral.crn)
+      assertThat(referralWithHistory.personName).isEqualTo(savedReferral.personName)
+      assertThat(referralWithHistory.createdAt).isEqualTo(savedReferral.createdAt)
+      assertThat(referralWithHistory.statusHistory).hasSize(1)
+      assertThat(referralWithHistory.statusHistory[0].referralStatusDescriptionName).isEqualTo("Awaiting assessment")
+    }
+
+    @Test
+    fun `should return 200 with multiple referrals and their status histories for the same CRN`() {
+      // Given
+      val crn = "X123456"
+      val referral1 = ReferralEntityFactory().withCrn(crn).produce()
+      val status1 = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.of(2025, 9, 24, 15, 0))
+        .produce(
+          referral1,
+          referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ASSESSMENT)!!,
+        )
+      val cohort1 = ReferralCohortHistoryFactory().withReferral(referral1).produce()
+
+      testDataGenerator.createReferralWithFields(referral1, listOf(status1, cohort1))
+
+      val referral2 = ReferralEntityFactory().withCrn(crn).produce()
+      val status2 = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.of(2025, 9, 25, 10, 0))
+        .produce(
+          referral2,
+          referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)!!,
+        )
+      val cohort2 = ReferralCohortHistoryFactory().withReferral(referral2).produce()
+
+      testDataGenerator.createReferralWithFields(referral2, listOf(status2, cohort2))
+
+      // When
+      val response = webTestClient
+        .method(HttpMethod.GET)
+        .uri("/crn/$crn/status-history")
+        .accept(MediaType.APPLICATION_JSON)
+        .headers(setAuthorisation(roles = listOf(readOnlyRole)))
+        .exchange()
+        .expectStatus().isOk
+        .expectBodyList(ReferralWithStatusHistory::class.java)
+        .returnResult().responseBody!!
+
+      // Then
+      assertThat(response).hasSize(2)
+      assertThat(response).allMatch { it.crn == crn }
+      val statuses = response.flatMap { it.statusHistory }.map { it.referralStatusDescriptionName }
+      assertThat(statuses).containsExactlyInAnyOrder("Awaiting assessment", "On programme")
+    }
+
+    @Test
+    fun `should return 404 when no referrals exist for CRN`() {
+      // Given
+      val nonExistentCrn = "X999999"
+
+      // When & Then
+      webTestClient
+        .method(HttpMethod.GET)
+        .uri("/crn/$nonExistentCrn/status-history")
+        .accept(MediaType.APPLICATION_JSON)
+        .headers(setAuthorisation(roles = listOf(readOnlyRole)))
+        .exchange()
+        .expectStatus().isNotFound
+    }
+
+    @Test
+    fun `should return 403 when unauthorised`() {
+      // Given
+      val referralEntity = ReferralEntityFactory().produce()
+      val statusHistory = ReferralStatusHistoryEntityFactory().produce(
+        referralEntity,
+        referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ASSESSMENT)!!,
+      )
+      val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
+
+      testDataGenerator.createReferralWithFields(
+        referralEntity,
+        listOf(statusHistory, cohortHistory),
+      )
+
+      val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
+
+      // When & Then
+      webTestClient
+        .method(HttpMethod.GET)
+        .uri("/crn/${savedReferral.crn}/status-history")
+        .accept(MediaType.APPLICATION_JSON)
+        .headers(setAuthorisation(roles = listOf("ROLE_WRONG_ROLE")))
+        .exchange()
+        .expectStatus().isForbidden
     }
   }
 }

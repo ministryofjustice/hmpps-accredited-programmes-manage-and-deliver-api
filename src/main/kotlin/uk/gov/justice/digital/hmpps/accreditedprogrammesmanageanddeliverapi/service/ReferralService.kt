@@ -867,6 +867,8 @@ class ReferralService(
     }
   }
 
+  fun getReferralsByCrn(crn: String): List<ReferralEntity> = referralRepository.findByCrn(crn)
+
   private fun getPersonalDetails(crn: String) = when (val result = nDeliusIntegrationApiClient.getPersonalDetails(crn)) {
     is ClientResult.Success -> {
       telemetryService.logToAppInsights(
