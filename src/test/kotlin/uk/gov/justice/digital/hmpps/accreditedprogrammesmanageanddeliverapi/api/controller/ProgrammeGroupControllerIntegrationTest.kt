@@ -4133,7 +4133,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
                 Participant(
                   name = PersonName(
                     forename = "All",
-                    surname = "All",
+                    surname = "",
                   ),
                 ),
               )
