@@ -570,7 +570,8 @@ class ProgrammeGroupService(
               capitaliseMidday = true,
             ),
             participants = if (session.sessionType == SessionType.GROUP && !session.isCatchup && session.attendees.size == groupMemberCount) {
-              listOf(Participant(name = PersonName(forename = "All", surname = "All")))
+              // Send empty surname so UI does not display 'All' twice
+              listOf(Participant(name = PersonName(forename = "All", surname = "")))
             } else {
               session.attendees.map {
                 Participant(
