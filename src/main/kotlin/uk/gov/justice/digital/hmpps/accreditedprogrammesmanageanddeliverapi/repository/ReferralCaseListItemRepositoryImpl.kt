@@ -19,7 +19,8 @@ class ReferralCaseListItemRepositoryImpl(
     val query = builder.createQuery(String::class.java)
     val root = query.from(ReferralCaseListItemViewEntity::class.java)
 
-    query.select(root.get("crn"))
+    // A person can have more than one referral
+    query.select(root.get("crn")).distinct(true)
 
     spec.toPredicate(root, query, builder)?.let { query.where(it) }
 
