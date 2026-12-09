@@ -102,7 +102,7 @@ class SessionNameFormatter {
    * Default session name format, appending a catch-up suffix where applicable.
    *
    * - GROUP: `"<moduleName> <sessionNumber>[catch-up]"`
-   * - ONE_TO_ONE: `"<personName>: <sessionName>[ catch-up]"`
+   * - ONE_TO_ONE: `"<personForename> <personSurname>: <sessionName>[ catch-up]"`
    *
    * @throws IllegalArgumentException if the session is ONE_TO_ONE and has no attendees.
    */
@@ -125,8 +125,8 @@ class SessionNameFormatter {
   /**
    * Formats a confirmation message shown after a session has been scheduled.
    *
-   * - ONE_TO_ONE catch-up: `"<sessionName> catch-up for <personName> has been added."`
-   * - ONE_TO_ONE: `"<sessionName> for <personName> has been added."`
+   * - ONE_TO_ONE catch-up: `"<sessionName> catch-up for <personForename> <personSurname> has been added."`
+   * - ONE_TO_ONE: `"<sessionName> for <personForename> <personSurname> has been added."`
    * - GROUP catch-up: `"<moduleName> <sessionNumber> catch-up has been added."`
    * - GROUP: `"<moduleName> <sessionNumber> has been added."`
    */
@@ -148,7 +148,7 @@ class SessionNameFormatter {
    * Formats the session name for the Sessions and Attendance page.
    *
    * - GROUP: `"<module.name> <sessionNumber>: <templateName>"`
-   * - ONE_TO_ONE: `"<personName> (<crn>): <templateName>"`
+   * - ONE_TO_ONE: `"<personForename> <personSurname> (<crn>): <templateName>"`
    */
   private fun sessionsAndAttendance(
     sessionTemplate: ModuleSessionTemplateEntity,
@@ -199,7 +199,7 @@ class SessionNameFormatter {
    * Formats the session name for use as a page title on session details page.
    *
    * - GROUP: `"<module.name> <sessionNumber>: <templateName>"`
-   * - ONE_TO_ONE: `"<personName>: <templateName>"`
+   * - ONE_TO_ONE: `"<personForename> <personSurname>: <templateName>"`
    */
   private fun sessionDetails(session: SessionEntity): String {
     val catchupSuffix = if (session.isCatchup) " catch-up" else ""
