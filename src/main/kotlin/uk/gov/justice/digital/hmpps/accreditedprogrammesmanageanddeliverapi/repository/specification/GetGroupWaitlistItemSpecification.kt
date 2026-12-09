@@ -64,7 +64,21 @@ fun getGroupWaitlistItemSpecification(
     val searchTerm = "%${search.lowercase()}%"
     predicates.add(
       criteriaBuilder.or(
-        criteriaBuilder.like(criteriaBuilder.lower(root.get("personName")), searchTerm),
+        criteriaBuilder.like(
+          criteriaBuilder.lower(
+            criteriaBuilder.concat(
+              criteriaBuilder.concat(
+                criteriaBuilder.concat(
+                  criteriaBuilder.concat(root.get<String>("personForename"), " "),
+                  root.get<String>("personMiddleNames"),
+                ),
+                " ",
+              ),
+              root.get<String>("personSurname"),
+            ),
+          ),
+          searchTerm,
+        ),
         criteriaBuilder.like(criteriaBuilder.lower(root.get("crn")), searchTerm),
       ),
     )
