@@ -78,7 +78,7 @@ data class CreateGroupRequest(
 data class CreateGroupTeamMember(
   @field:Schema(
     example = "John",
-    required = false,
+    required = true,
     description = "The forename of the facilitator for the group.",
   )
   @get:JsonProperty("facilitatorForename", required = true)
@@ -86,7 +86,7 @@ data class CreateGroupTeamMember(
 
   @field:Schema(
     example = "Smith",
-    required = false,
+    required = true,
     description = "The surname of the facilitator for the group.",
   )
   @get:JsonProperty("facilitatorSurname", required = true)
@@ -95,6 +95,7 @@ data class CreateGroupTeamMember(
   @field:Schema(
     example = "William",
     required = false,
+    nullable = true,
     description = "The middle names of the facilitator for the group.",
   )
   @get:JsonProperty("facilitatorMiddleNames", required = false)
