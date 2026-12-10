@@ -28,8 +28,8 @@ enum class ProgrammeGroupCohort(val label: String, val createAndEditDisplayOptio
 
     fun fromString(label: String): ProgrammeGroupCohort = entries.find { it.label == label } ?: throw IllegalArgumentException("Unknown cohort: $label")
 
-    fun toRadioOptions(selectedCohort: ProgrammeGroupCohort): List<EditGroupCohort.RadioOptions> = ProgrammeGroupCohort.entries.map { cohort ->
-      EditGroupCohort.RadioOptions(
+    fun toRadioOptions(selectedCohort: ProgrammeGroupCohort): List<EditGroupCohort.GroupCohortRadioOption> = ProgrammeGroupCohort.entries.map { cohort ->
+      EditGroupCohort.GroupCohortRadioOption(
         text = cohort.createAndEditDisplayOption,
         value = cohort.name,
         selected = cohort == selectedCohort,
