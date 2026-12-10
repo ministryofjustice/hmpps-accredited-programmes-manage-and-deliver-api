@@ -24,14 +24,8 @@ class ReferralCaseListItemViewEntityFactory {
 
   fun withReferralId(referralId: UUID) = apply { this.referralId }
   fun withCrn(crn: String) = apply { this.crn = crn }
-  fun withPersonName(personName: String) = apply {
-    this.personForename = personName.substringBefore(" ")
-    this.personSurname = personName.substringAfter(" ")
-  }
-
   fun withPersonForename(personForename: String) = apply { this.personForename = personForename }
   fun withPersonSurname(personSurname: String) = apply { this.personSurname = personSurname }
-
   fun withCohort(cohort: String) = apply { this.cohort = cohort }
   fun withStatus(status: String) = apply { this.status = status }
   fun withHasLdc(hasLdc: Boolean) = apply { this.hasLdc = hasLdc }

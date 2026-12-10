@@ -244,8 +244,6 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
 
       nDeliusApiStubs.stubAccessCheck(true, *caseReferenceNumbers)
 
-      referrals.map { it.crn }.toList()
-
       // Allocate one referral to a group with 'Awaiting allocation' status to ensure it's not returned as part of our waitlist data
       val referral = referrals.first()
       programmeGroupMembershipService.allocateReferralToGroup(
@@ -913,7 +911,6 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val groupMembership2 = testDataGenerator.allocateReferralsToGroup(listOf(referral2), group4).first()
       val groupMembership3 =
         testDataGenerator.allocateReferralsToGroup(listOf(referral3), group6, deletedAt = LocalDateTime.now()).first()
-      testDataGenerator.allocateReferralsToGroup(listOf(referral4), group5).first()
 
       // Set up PPR for group6/referral3 (Completed group)
       setupPostProgrammeReviewForGroup(group6, listOf(groupMembership3), attended = true)
@@ -3415,7 +3412,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       assertThat(createAppointmentRequest.appointments).hasSize(1)
       // One-to-one appointments are described by the session template name, with no person name
       assertThat(createAppointmentRequest.appointments.first().description).isEqualTo(sessionTemplate.name)
-      assertThat(createAppointmentRequest.appointments.first().description).doesNotContain(referral.personName)
+      assertThat(createAppointmentRequest.appointments.first().description).doesNotContain(referral.personSurname)
     }
 
     @Test

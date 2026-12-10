@@ -28,15 +28,9 @@ class GroupWaitlistItemViewEntityFactory {
 
   fun withReferralId(referralId: UUID) = apply { this.referralId }
   fun withCrn(crn: String) = apply { this.crn = crn }
-  fun withPersonName(personName: String) = apply {
-    this.personForename = personName.substringBefore(" ")
-    this.personSurname = personName.substringAfter(" ")
-  }
-
   fun withPersonForename(personForename: String) = apply { this.personForename = personForename }
   fun withPersonSurname(personSurname: String) = apply { this.personSurname = personSurname }
   fun withPersonMiddleNames(personMiddleNames: String?) = apply { this.personMiddleNames = personMiddleNames }
-
   fun withSentenceEndDate(sentenceEndDate: LocalDate) = apply { this.sentenceEndDate = sentenceEndDate }
   fun withLicenceExpiryDate(licenceExpiryDate: LocalDate?) = apply { this.licenceExpiryDate = licenceExpiryDate }
   fun withSourcedFrom(sourcedFrom: ReferralEntitySourcedFrom) = apply { this.sourcedFrom = sourcedFrom }

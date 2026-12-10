@@ -14,7 +14,6 @@ import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import jakarta.persistence.OrderBy
 import jakarta.persistence.Table
-import jakarta.persistence.Transient
 import jakarta.validation.constraints.NotNull
 import org.springframework.data.annotation.CreatedBy
 import org.springframework.data.annotation.CreatedDate
@@ -84,34 +83,34 @@ class ReferralEntity(
   var statusHistories: MutableList<ReferralStatusHistoryEntity> = mutableListOf(),
 
   @Nullable
-  @Column("sourced_from")
+  @Column(name = "sourced_from")
   @Enumerated(EnumType.STRING)
   var sourcedFrom: ReferralEntitySourcedFrom? = null,
 
   //  This is an alias to the sourced_from_id, i.e. the Requirement or Licence ID
   @Nullable
-  @Column("event_id")
+  @Column(name = "event_id")
   var eventId: String? = null,
 
   //  The Delius event number representing a specific court case event
   @Nullable
-  @Column("event_number")
+  @Column(name = "event_number")
   var eventNumber: Int? = null,
 
   @Nullable
-  @Column("sentence_end_date")
+  @Column(name = "sentence_end_date")
   var sentenceEndDate: LocalDate? = null,
 
   @Nullable
-  @Column("licence_expiry_date")
+  @Column(name = "licence_expiry_date")
   var licenceExpiryDate: LocalDate? = null,
 
   @Nullable
-  @Column("sex")
+  @Column(name = "sex")
   var sex: String? = null,
 
   @Nullable
-  @Column("date_of_birth")
+  @Column(name = "date_of_birth")
   var dateOfBirth: LocalDate? = null,
 
   @Nullable
@@ -185,11 +184,7 @@ class ReferralEntity(
   @Nullable
   @Column(name = "actual_start_date")
   var actualStartDate: LocalDateTime? = null,
-) {
-  @get:Transient
-  val personName: String
-    get() = listOfNotNull(personForename, personMiddleNames, personSurname).filter { it.isNotBlank() }.joinToString(" ")
-}
+)
 
 enum class ReferralEntitySourcedFrom(val displayName: String) {
   REQUIREMENT("Requirement"),

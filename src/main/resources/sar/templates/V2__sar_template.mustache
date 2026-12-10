@@ -181,13 +181,10 @@
             {{/if}}
           {{/if}}
         </td></tr>
-        <tr><td>Recorded By</td><td>
-            {{#if (eq recordedByFacilitator.personSurname null)}}
-                {{ optionalValue recordedByFacilitator.personName }}
-            {{else}}
-                {{ optionalValue recordedByFacilitator.personSurname }}
-            {{/if}}
-        </td></tr>
+        <tr>
+            <td>Recorded By</td>
+            <td>{{ optionalValue recordedByFacilitator.personName.surname }}</td>
+        </tr>
         <tr><td>Recorded At</td><td>{{ formatDate recordedAt }}</td></tr>
       </table>
 
@@ -239,11 +236,7 @@
       <td>Facilitators</td>
       <td>
         {{#session.sessionFacilitators}}
-        {{#if (eq facilitator.personSurname null)}}
-            {{ optionalValue facilitator.personName }}<br/>
-        {{else}}
-            {{ optionalValue facilitator.personSurname }}<br/>
-        {{/if}}
+            {{ optionalValue facilitator.personName.surname }}<br/>
         {{/session.sessionFacilitators}}
         {{^session.sessionFacilitators}}No Data Held{{/session.sessionFacilitators}}
       </td>
