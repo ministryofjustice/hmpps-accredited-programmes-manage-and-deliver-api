@@ -48,11 +48,20 @@ class OpenApiDocsTest : IntegrationTestBase() {
       "Referral" to mapOf("createdAt" to "2025-07-09T10:15:30"),
       "SessionNotes" to mapOf("lastUpdatedDate" to "19 March 2026", "sessionDate" to "21 July 2025"),
     )
+    val requiredTypes = setOf(
+      "GroupScheduleOverviewSession.date",
+      "GroupSessionResponse.date",
+      "GroupSessionResponse.unformattedEndDate",
+      "Referral.createdAt",
+    )
 
     examples.forEach { (model, fields) ->
       fields.forEach { (field, example) ->
         val schema = schemas.path(model).path("properties").path(field)
-        assertThat(schema.path("type").asText()).describedAs("$model.$field type").isEqualTo("string")
+        val type = schema.path("type")
+        val types = if (type.isArray) type.map { it.asText() } else listOf(type.asText())
+        val expectedTypes = if ("$model.$field" in requiredTypes) listOf("string") else listOf("string", "null")
+        assertThat(types).describedAs("$model.$field type").containsExactlyInAnyOrderElementsOf(expectedTypes)
         assertThat(schema.has("format")).describedAs("$model.$field format").isFalse()
         assertThat(schema.path("example").asText()).describedAs("$model.$field example").isEqualTo(example)
       }
