@@ -2109,17 +2109,14 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
 
       // When
-      val response = performRequestAndExpectStatusWithBody(
-        HttpMethod.PUT,
+      performRequestAndExpectStatusAndReturnBody(
+        httpMethod = HttpMethod.PUT,
         uri = "session/${session.id}/session-facilitators",
         body = facilitatorRequest,
-        returnType = object : ParameterizedTypeReference<String>() {},
-        expectedResponseStatus = HttpStatus.OK.value(),
-      )
+        expectedResponseStatus = HttpStatus.NO_CONTENT.value(),
+      ).isEmpty
 
       // Then
-      assertThat(response).isNotNull
-      assertThat(response).isEqualTo("The people responsible for this session have been updated.")
       val savedSession = sessionRepository.findByIdOrNull(session.id!!)!!
       val sessionFacilitatorCodes = savedSession.sessionFacilitators.map { it.facilitatorCode }
 
@@ -2206,17 +2203,14 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // When
-      val response = performRequestAndExpectStatusWithBody(
-        HttpMethod.PUT,
+      performRequestAndExpectStatusAndReturnBody(
+        httpMethod = HttpMethod.PUT,
         uri = "session/${session.id}/session-facilitators",
         body = editSessionFacilitatorRequest,
-        returnType = object : ParameterizedTypeReference<String>() {},
-        expectedResponseStatus = HttpStatus.OK.value(),
-      )
+        expectedResponseStatus = HttpStatus.NO_CONTENT.value(),
+      ).isEmpty
 
       // Then
-      assertThat(response).isNotNull
-      assertThat(response).isEqualTo("The people responsible for this session have been updated.")
       val savedSession = sessionRepository.findByIdOrNull(session.id!!)!!
       assertThat(savedSession.attendances.first().outcomeType.code).isNotNull
       assertThat(savedSession.attendances.first().outcomeType.code).isEqualTo(ATTC)
@@ -3059,7 +3053,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
     @Test
     fun `changing the facilitators does not send the notes to nDelius again`() {
       // When
-      performRequestAndExpectStatusWithBody(
+      performRequestAndExpectStatusAndReturnBody(
         httpMethod = HttpMethod.PUT,
         uri = "/session/${session.id}/session-facilitators",
         body = listOf(
@@ -3074,9 +3068,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
             teamCode = randomUppercaseString(),
           ),
         ),
-        returnType = object : ParameterizedTypeReference<String>() {},
-        expectedResponseStatus = HttpStatus.OK.value(),
-      )
+        expectedResponseStatus = HttpStatus.NO_CONTENT.value(),
+      ).isEmpty
 
       // Then nDelius is updated, keeping the outcome, without the notes it already has
       val update = updateSentToNDelius()
