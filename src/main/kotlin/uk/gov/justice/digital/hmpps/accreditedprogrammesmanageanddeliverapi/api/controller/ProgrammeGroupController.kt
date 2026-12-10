@@ -443,7 +443,7 @@ class ProgrammeGroupController(
       ApiResponse(
         responseCode = "200",
         description = "Returns group details if exists",
-        content = [Content(schema = Schema(implementation = GroupDetailsResponse::class))],
+        content = [Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = Schema(implementation = GroupDetailsResponse::class))],
       ),
       ApiResponse(
         responseCode = "400",
@@ -464,7 +464,7 @@ class ProgrammeGroupController(
     security = [SecurityRequirement(name = "bearerAuth")],
   )
   @GetMapping("/bff/group/{groupId}/details")
-  fun getGroupDetails(@PathVariable groupId: UUID): ResponseEntity<GroupDetailsResponse>? = ResponseEntity.ok(programmeGroupService.getGroupDetails(groupId))
+  fun getGroupDetails(@PathVariable groupId: UUID): ResponseEntity<GroupDetailsResponse> = ResponseEntity.ok(programmeGroupService.getGroupDetails(groupId))
 
   @Operation(
     tags = ["Programme Group controller"],

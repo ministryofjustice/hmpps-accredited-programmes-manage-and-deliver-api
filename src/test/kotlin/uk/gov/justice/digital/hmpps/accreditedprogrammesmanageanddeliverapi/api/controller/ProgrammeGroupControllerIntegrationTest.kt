@@ -230,6 +230,40 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
     }
   }
 
+  @Test
+  fun `group details response has the correct OpenAPI schema`() {
+    val docs = webTestClient.get()
+      .uri("/v3/api-docs")
+      .exchange()
+      .expectStatus().isOk
+      .expectBody(String::class.java)
+      .returnResult().responseBody!!
+      .let(objectMapper::readTree)
+
+    val response = docs["paths"]["/bff/group/{groupId}/details"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assertThat(response["\$ref"].asText()).isEqualTo("#/components/schemas/GroupDetailsResponse")
+
+    val schema = docs["components"]["schemas"]["GroupDetailsResponse"]
+    assertThat(schema["type"].asText()).isEqualTo("object")
+    assertThat(schema["required"].map { it.asText() }).containsExactlyInAnyOrder(
+      "id", "code", "regionName", "pduName", "pduCode", "deliveryLocation", "deliveryLocationCode",
+      "cohort", "sex", "daysAndTimes", "currentlyAllocatedNumber", "treatmentManager", "facilitators",
+    )
+    val properties = schema["properties"]
+    assertThat(properties["startDate"]["type"].map { it.asText() }).containsExactlyInAnyOrder("string", "null")
+    assertThat(properties["startDate"].has("format")).isFalse()
+    assertThat(properties["coverFacilitators"]["type"].map { it.asText() }).containsExactlyInAnyOrder("array", "null")
+    assertThat(properties["cohort"]["enum"].map { it.asText() })
+      .containsExactlyInAnyOrderElementsOf(ProgrammeGroupCohort.entries.map { it.label })
+    assertThat(properties["sex"]["enum"].map { it.asText() })
+      .containsExactlyInAnyOrderElementsOf(ProgrammeGroupSexEnum.entries.map { it.label })
+
+    val teamMember = docs["components"]["schemas"]["CreateGroupTeamMember"]
+    assertThat(teamMember["required"].map { it.asText() })
+      .containsExactlyInAnyOrder("facilitatorForename", "facilitatorSurname", "facilitatorCode", "teamName", "teamCode", "teamMemberType")
+    assertThat(teamMember["properties"]["facilitatorMiddleNames"]["type"].map { it.asText() }).containsExactlyInAnyOrder("string", "null")
+  }
+
   @Nested
   @DisplayName("Get Group details")
   inner class GetGroupAllocations {
