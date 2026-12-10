@@ -21,6 +21,9 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.clie
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeam
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeams
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.PagedCaseListReferrals
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntitySourcedFrom
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntitySourcedFrom.LICENCE_CONDITION
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntitySourcedFrom.REQUIREMENT
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.UserRegionOverrideEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralCohortHistoryFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralEntityFactory
@@ -28,10 +31,12 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.fact
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralStatusHistoryEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralCaseListItemRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusDescriptionRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.UserRegionOverrideRepository
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -49,6 +54,9 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var userRegionOverrideRepository: UserRegionOverrideRepository
+
+  @Autowired
+  private lateinit var referralRepository: ReferralRepository
 
   @Nested
   @DisplayName("GetCaseListReferrals")
@@ -542,6 +550,113 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
       // Then - excluded LAO should NOT be returned (person name is a restricted field)
       assertThat(response.pagedReferrals.content).hasSize(0)
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN referrals puts restricted referrals at the end of the whole list rather than each page`() {
+      // Given
+      nDeliusApiStubs.stubAccessCheckMixed(
+        grantedCrns = listOf("CRN-888888", "CRN-777777", "CRN-66666", "CRN-555555"),
+        restrictedCrns = listOf("CRN-999999"),
+        excludedCrns = listOf("X7182552"),
+      )
+
+      // When
+      val pages = (0..2).map { page ->
+        performRequestAndExpectOk(
+          HttpMethod.GET,
+          "/pages/caselist/open?sort=personForename,asc&size=2&page=$page",
+          object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+        ).pagedReferrals
+      }
+
+      // Then - Alex River (CRN-999999) would be first by forename if the user could see them
+      assertThat(pages.map { page -> page.content.map { it.crn } }).containsExactly(
+        listOf("CRN-555555", "CRN-66666"),
+        listOf("CRN-888888", "CRN-777777"),
+        listOf("CRN-999999", "X7182552"),
+      )
+      assertThat(pages.flatMap { page -> page.content.map { it.isExcluded } })
+        .containsExactly(false, false, false, false, true, true)
+      assertThat(pages.map { it.totalElements }).containsOnly(6)
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN referrals keeps restricted referrals in CRN order whatever the sort`() {
+      // Given
+      nDeliusApiStubs.stubAccessCheckMixed(
+        grantedCrns = listOf("CRN-888888", "CRN-777777", "CRN-66666", "CRN-555555"),
+        restrictedCrns = listOf("CRN-999999"),
+        excludedCrns = listOf("X7182552"),
+      )
+
+      // When
+      val response = performRequestAndExpectOk(
+        HttpMethod.GET,
+        "/pages/caselist/open?sort=personForename,desc",
+        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      )
+
+      // Then - by forename descending the restricted pair would be Joe Bloggs (X7182552) then Alex River (CRN-999999)
+      assertThat(response.pagedReferrals.content.map { it.crn })
+        .containsExactly("CRN-777777", "CRN-888888", "CRN-66666", "CRN-555555", "CRN-999999", "X7182552")
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN referrals leaves restricted referrals out of every page and the total when filtering`() {
+      // Given - only nDelius says the user can't see Joe Bloggs, the probation access control API doesn't list them as an LAO
+      nDeliusApiStubs.stubAccessCheckMixed(
+        grantedCrns = listOf("CRN-999999", "CRN-888888", "CRN-777777", "CRN-66666", "CRN-555555"),
+        excludedCrns = listOf("X7182552"),
+      )
+
+      // When
+      val pages = (0..1).map { page ->
+        performRequestAndExpectOk(
+          HttpMethod.GET,
+          "/pages/caselist/open?sex=Male&sort=personForename,asc&size=2&page=$page",
+          object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+        ).pagedReferrals
+      }
+
+      // Then
+      assertThat(pages.map { page -> page.content.map { it.crn } }).containsExactly(
+        listOf("CRN-555555", "CRN-66666"),
+        listOf("CRN-777777"),
+      )
+      assertThat(pages.map { it.totalElements }).containsOnly(3)
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN referrals sorts by the sentence end date the case list shows`() {
+      // Given
+      // A licence case shows its licence expiry date rather than its expected end date
+      updateEndDates("CRN-66666", LICENCE_CONDITION, sentenceEndDate = LocalDate.of(2029, 1, 1), licenceExpiryDate = LocalDate.of(2027, 1, 1))
+      // A licence case without a licence expiry date shows its expected end date
+      updateEndDates("CRN-888888", LICENCE_CONDITION, sentenceEndDate = LocalDate.of(2027, 3, 1))
+      updateEndDates("CRN-555555", REQUIREMENT, sentenceEndDate = LocalDate.of(2027, 6, 1))
+      // A requirement case shows its order end date even if it has a licence expiry date
+      updateEndDates("CRN-777777", REQUIREMENT, sentenceEndDate = LocalDate.of(2028, 1, 1), licenceExpiryDate = LocalDate.of(2026, 1, 1))
+      updateEndDates("X7182552", REQUIREMENT, sentenceEndDate = LocalDate.of(2028, 6, 1))
+      // CRN-999999 has no end date, which counts as the earliest
+
+      // When
+      val ascending = performRequestAndExpectOk(
+        HttpMethod.GET,
+        "/pages/caselist/open?sort=sentenceEndDate,asc",
+        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      )
+      val descending = performRequestAndExpectOk(
+        HttpMethod.GET,
+        "/pages/caselist/open?sort=sentenceEndDate,desc",
+        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      )
+
+      // Then
+      assertThat(ascending.pagedReferrals.content.map { it.crn })
+        .containsExactly("CRN-999999", "CRN-66666", "CRN-888888", "CRN-555555", "CRN-777777", "X7182552")
+      assertThat(descending.pagedReferrals.content.map { it.crn })
+        .containsExactly("X7182552", "CRN-777777", "CRN-555555", "CRN-888888", "CRN-66666", "CRN-999999")
     }
 
     @Test
@@ -1595,5 +1710,19 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
     }
 
     private fun encodeQueryParamValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
+
+    private fun updateEndDates(
+      crn: String,
+      sourcedFrom: ReferralEntitySourcedFrom,
+      sentenceEndDate: LocalDate,
+      licenceExpiryDate: LocalDate? = null,
+    ) {
+      referralRepository.findByCrn(crn).forEach { referral ->
+        referral.sourcedFrom = sourcedFrom
+        referral.sentenceEndDate = sentenceEndDate
+        referral.licenceExpiryDate = licenceExpiryDate
+        referralRepository.save(referral)
+      }
+    }
   }
 }
