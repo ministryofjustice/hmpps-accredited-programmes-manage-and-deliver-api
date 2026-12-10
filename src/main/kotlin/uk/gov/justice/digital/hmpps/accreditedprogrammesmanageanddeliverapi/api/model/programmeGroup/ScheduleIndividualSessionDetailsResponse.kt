@@ -16,6 +16,10 @@ data class ScheduleIndividualSessionDetailsResponse(
 
   @get:JsonProperty("suggestedDate")
   @JsonFormat(pattern = "dd/MM/yyyy")
-  @Schema(description = "Suggested date for the next one to one session, or null when the group has no sessions to suggest it from")
+  @Schema(
+    description = "Suggested date for the next one to one session in dd/MM/yyyy format, or null when the group has no sessions to suggest it from",
+    example = "22/06/2026",
+    implementation = String::class,
+  )
   val suggestedDate: LocalDate?,
 )
