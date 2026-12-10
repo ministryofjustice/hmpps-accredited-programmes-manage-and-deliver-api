@@ -9,16 +9,18 @@ import java.util.UUID
 data class GroupScheduleOverview(
   @get:JsonProperty("preGroupOneToOneStartDate", required = true)
   @Schema(
-    description = "The start date of a group one to one in format DayName DateNumber MonthName YearNumber",
+    description = "The start date of a group one to one in EEEE d MMMM yyyy format",
     example = "Monday 22 June 2026",
+    implementation = String::class,
   )
   @JsonFormat(pattern = "EEEE d MMMM yyyy")
   val preGroupOneToOneStartDate: LocalDate?,
 
   @get:JsonProperty("gettingStartedModuleStartDate", required = true)
   @Schema(
-    description = "The start date of a module in format DayName DateNumber MonthName YearNumber",
+    description = "The start date of a module in EEEE d MMMM yyyy format",
     example = "Monday 22 June 2026",
+    implementation = String::class,
   )
   @JsonFormat(pattern = "EEEE d MMMM yyyy")
   val gettingStartedModuleStartDate: LocalDate?,
@@ -26,8 +28,9 @@ data class GroupScheduleOverview(
   @get:JsonProperty("endDate", required = true)
   @JsonFormat(pattern = "EEEE d MMMM yyyy")
   @Schema(
-    description = "The end date of a module in format DayName DateNumber MonthName YearNumber",
-    example = "Monday 22 September 2026",
+    description = "The end date of a module in EEEE d MMMM yyyy format",
+    example = "Tuesday 22 September 2026",
+    implementation = String::class,
   )
   val endDate: LocalDate?,
 
@@ -56,7 +59,7 @@ data class GroupScheduleOverviewSession(
   val type: String,
 
   @JsonFormat(pattern = "EEEE d MMMM yyyy")
-  @Schema(description = "The date of the session", example = "Monday 22 June 2026")
+  @Schema(description = "The date of the session in EEEE d MMMM yyyy format", example = "Monday 22 June 2026", implementation = String::class)
   val date: LocalDate,
 
   @Schema(

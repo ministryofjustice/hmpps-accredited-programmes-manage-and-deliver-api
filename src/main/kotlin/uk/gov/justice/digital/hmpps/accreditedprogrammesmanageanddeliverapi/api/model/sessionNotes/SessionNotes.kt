@@ -49,8 +49,9 @@ data class SessionNotes(
 
   @get:JsonProperty("lastUpdatedDate")
   @Schema(
-    description = "The date the session notes were last updated",
+    description = "The date the session notes were last updated, in d MMMM yyyy format",
     example = "19 March 2026",
+    implementation = String::class,
   )
   @JsonFormat(pattern = "d MMMM yyyy")
   val lastUpdatedDate: LocalDate? = null,
@@ -69,8 +70,9 @@ data class SessionNotes(
 
   @get:JsonProperty("sessionDate")
   @Schema(
-    description = "The date the session took place",
+    description = "The date the session took place, in d MMMM yyyy format",
     example = "21 July 2025",
+    implementation = String::class,
   )
   @JsonFormat(pattern = "d MMMM yyyy")
   val sessionDate: LocalDate? = null,
