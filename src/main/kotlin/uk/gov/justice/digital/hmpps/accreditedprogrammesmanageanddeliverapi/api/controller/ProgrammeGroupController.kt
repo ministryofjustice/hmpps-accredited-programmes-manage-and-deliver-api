@@ -49,7 +49,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.UserTeamMember
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupDaysAndTimes
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSexDetails
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSex
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupTreatmentManagerAndFacilitatorDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.toApi
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.GroupPageByRegionTab
@@ -1002,7 +1002,7 @@ class ProgrammeGroupController(
         content = [
           Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE,
-            schema = Schema(implementation = GroupSexDetails::class),
+            schema = Schema(implementation = GroupSex::class),
           ),
         ],
       ),
@@ -1043,7 +1043,7 @@ class ProgrammeGroupController(
     "/bff/group/{groupId}/group-sex-details",
     produces = [MediaType.APPLICATION_JSON_VALUE],
   )
-  fun getGroupSexDetails(@PathVariable groupId: UUID): ResponseEntity<GroupSexDetails> = ResponseEntity.ok(programmeGroupService.getEditSexForGroup(groupId))
+  fun getGroupSexDetails(@PathVariable groupId: UUID): ResponseEntity<GroupSex> = ResponseEntity.ok(programmeGroupService.getEditSexForGroup(groupId))
 
   @Operation(
     tags = ["Programme Group controller"],

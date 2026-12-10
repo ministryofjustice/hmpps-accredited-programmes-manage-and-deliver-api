@@ -24,10 +24,10 @@ data class GroupItem(
 
   @get:Schema(
     example = "REQUIREMENT",
-    required = true,
+    required = false,
     description = "The type of entity (Licence Condition or Requirement) that caused the Referral to be created in our system",
   )
-  @get:JsonProperty("sourcedFrom", required = true)
+  @get:JsonProperty("sourcedFrom", required = false)
   val sourcedFrom: ReferralEntitySourcedFrom? = null,
 
   @get:Schema(
@@ -63,7 +63,7 @@ data class GroupItem(
 
   @get:Schema(
     example = "1 January 2030",
-    required = true,
+    required = false,
     description = "The end date of the person's sentence.",
   )
   @get:JsonProperty("sentenceEndDate", required = false)
@@ -81,7 +81,7 @@ data class GroupItem(
 
   @get:Schema(
     example = "SEXUAL_OFFENCE",
-    required = true,
+    required = false,
     description = "The offence cohort this referral is classified as.",
   )
   @get:JsonProperty("cohort", required = false)
@@ -89,7 +89,7 @@ data class GroupItem(
 
   @get:Schema(
     example = "True",
-    required = true,
+    required = false,
     description = "Does the person this referral is associated with have LDC needs.",
   )
   @get:JsonProperty("hasLdc", required = false)
@@ -97,7 +97,7 @@ data class GroupItem(
 
   @get:Schema(
     example = "43",
-    required = true,
+    required = false,
     description = "The age of the person.",
   )
   @get:JsonProperty("age", required = false)
@@ -105,7 +105,7 @@ data class GroupItem(
 
   @get:Schema(
     example = "Male",
-    required = true,
+    required = false,
     description = "The sex of the person.",
   )
   @get:JsonProperty("sex", required = false)
@@ -113,7 +113,7 @@ data class GroupItem(
 
   @get:Schema(
     example = "Durham",
-    required = true,
+    required = false,
     description = "The PDU this referral is associated with.",
   )
   @get:JsonProperty("pdu", required = false)
@@ -121,7 +121,7 @@ data class GroupItem(
 
   @get:Schema(
     example = "Durham Team 1",
-    required = true,
+    required = false,
     description = "The reporting team this referral is associated with.",
   )
   @get:JsonProperty("reportingTeam", required = false)
@@ -145,7 +145,7 @@ data class GroupItem(
 
   @get:Schema(
     example = "56470228-3893-450f-b4bc-97b21e18b887",
-    required = true,
+    required = false,
     description = "The unique Id of the group that the referral is assigned to.",
   )
   @get:JsonProperty("activeProgrammeGroupId", required = false)
