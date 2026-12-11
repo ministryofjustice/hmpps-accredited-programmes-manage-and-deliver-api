@@ -2923,7 +2923,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `return 200 and empty body when group does not exist in region`() {
+    fun `return 404 with structured error when group does not exist in region`() {
       val groupCode = "AAA111"
       val groupRegion = "TEST REGION"
       nDeliusApiStubs.stubUserTeamsResponse(
@@ -2935,11 +2935,14 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val group = ProgrammeGroupFactory().withCode(groupCode).withRegionName(groupRegion).produce()
       testDataGenerator.createGroup(group)
 
-      performRequestAndExpectStatusNoBody(
+      val response = performRequestAndExpectStatus(
         httpMethod = HttpMethod.GET,
         uri = "/group/${group.code}/details",
-        expectedResponseStatus = HttpStatus.OK.value(),
+        returnType = object : ParameterizedTypeReference<ErrorResponse>() {},
+        expectedResponseStatus = HttpStatus.NOT_FOUND.value(),
       )
+
+      assertThat(response.status).isEqualTo(HttpStatus.NOT_FOUND.value())
     }
 
     @Test

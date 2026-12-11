@@ -484,11 +484,12 @@ class ProgrammeGroupService(
     )
   }
 
-  fun getGroupInRegion(groupCode: String, username: String): ProgrammeGroupEntity? {
+  fun getGroupInRegion(groupCode: String, username: String): ProgrammeGroupEntity {
     val userRegion = userService.getUserRegions(username).firstOrNull()
       ?: throw NotFoundException("Region for username $username not found")
 
     return programmeGroupRepository.findByCodeAndRegionName(groupCode, userRegion.description)
+      ?: throw NotFoundException("Group with code $groupCode not found in region ${userRegion.description}")
   }
 
   fun getGroupDetails(groupId: UUID): GroupDetailsResponse {

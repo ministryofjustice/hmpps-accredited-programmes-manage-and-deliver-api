@@ -420,13 +420,18 @@ class ProgrammeGroupController(
         description = "Forbidden. The client is not authorised to retrieve group details.",
         content = [Content(schema = Schema(implementation = ErrorResponse::class))],
       ),
+      ApiResponse(
+        responseCode = "404",
+        description = "Group not found",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
     ],
     security = [SecurityRequirement(name = "bearerAuth")],
   )
   @GetMapping("/group/{groupCode}/details")
-  fun getGroupInRegion(@PathVariable groupCode: String): ResponseEntity<Group>? {
+  fun getGroupInRegion(@PathVariable groupCode: String): ResponseEntity<Group> {
     val username = authenticationUtils.getUsername()
-    return ResponseEntity.ok(programmeGroupService.getGroupInRegion(groupCode, username)?.toApi())
+    return ResponseEntity.ok(programmeGroupService.getGroupInRegion(groupCode, username).toApi())
   }
 
   @Operation(
