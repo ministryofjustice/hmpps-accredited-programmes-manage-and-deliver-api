@@ -20,6 +20,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.fact
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.ProgrammeGroupMembershipFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.SessionFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.PROGRAMME_COMPLETE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.FacilitatorRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ModuleSessionTemplateRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ProgrammeGroupMembershipRepository
@@ -28,6 +29,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionAttendanceOutcomeTypeRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionAttendanceRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.ReportingGroupSizeTestDataHelper
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -170,6 +172,100 @@ class ReportingControllerIntegrationTest : IntegrationTestBase() {
       .expectBody<String>().value { body -> assertThat(body).contains(message) }
   }
 
+  @Nested
+  @DisplayName("Dosage endpoint")
+  inner class DosageEndpoint {
+    @Test
+    fun `should return dosage reporting data in csv format with header and filename`() {
+      whenever(clock.instant()).thenReturn(Instant.parse("2026-05-21T08:42:00Z"))
+      whenever(clock.zone).thenReturn(ZoneId.of("Europe/London"))
+
+      val referral = referralRepository.save(
+        ReferralEntityFactory()
+          .withInterventionName("Building Choices")
+          .withCreatedAt(LocalDateTime.parse("2026-05-10T09:00:00"))
+          .withSourcedFrom(ReferralEntitySourcedFrom.LICENCE_CONDITION)
+          .withEventId("LIC-999")
+          .withCrn("X12345")
+          .produce(),
+      )
+      referralReportingLocationRepository.save(
+        ReferralReportingLocationFactory(referral)
+          .withRegionName("North East")
+          .withPduName("Leeds PDU")
+          .withReportingTeam("Leeds Office")
+          .produce(),
+      )
+      referralStatusHistoryRepository.save(
+        ReferralStatusHistoryEntityFactory()
+          .withCreatedAt(LocalDateTime.parse("2026-05-20T09:00:00"))
+          .produce(referral, referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)!!),
+      )
+
+      val group = programmeGroupRepository.save(
+        ProgrammeGroupFactory()
+          .withCode("GROUP01")
+          .withRegionName("North East")
+          .withEarliestStartDate(LocalDate.parse("2026-05-10"))
+          .produce(),
+      )
+      val membership = programmeGroupMembershipRepository.save(
+        ProgrammeGroupMembershipFactory(referral, group)
+          .withCreatedAt(LocalDateTime.parse("2026-05-10T09:00:00"))
+          .produce(),
+      )
+      val template = moduleSessionTemplateRepository.findByName("Introduction to Building Choices")!!
+      val session = sessionRepository.save(
+        SessionFactory(group, template)
+          .withStartsAt(LocalDateTime.parse("2026-05-11T10:00:00"))
+          .withEndsAt(LocalDateTime.parse("2026-05-11T12:00:00"))
+          .produce(),
+      )
+      val attendedOutcome = sessionAttendanceOutcomeTypeRepository.findByCode(SessionAttendanceNDeliusCode.ATTC)!!
+      val facilitator = facilitatorRepository.save(FacilitatorEntityFactory().produce())
+      sessionAttendanceRepository.save(
+        SessionAttendanceEntityFactory(session, membership)
+          .withRecordedByFacilitator(facilitator)
+          .withOutcomeType(attendedOutcome)
+          .withRecordedAt(LocalDateTime.parse("2026-05-11T13:00:00"))
+          .produce(),
+      )
+
+      val csvBody = webTestClient
+        .method(HttpMethod.GET)
+        .uri("/reporting/dosage.csv?referralsCreatedSince=2026-05-01")
+        .headers(setAuthorisation())
+        .accept(MediaType.parseMediaType("text/csv"))
+        .exchange()
+        .expectStatus().isOk
+        .expectHeader().contentTypeCompatibleWith(MediaType.parseMediaType("text/csv"))
+        .expectHeader().valueEquals(
+          HttpHeaders.CONTENT_DISPOSITION,
+          "attachment; filename=\"2026-05-21-09-42-dosage.csv\"",
+        )
+        .expectBody<String>()
+        .returnResult().responseBody!!
+
+      val lines = csvBody.split("\n")
+      assertThat(lines.first()).contains("licReqNo,crn,numberSessionAttended")
+      assertThat(lines.first()).contains("M2 S1 Introduction to Building Choices")
+      assertThat(lines[1]).contains("LIC-999,X12345,1")
+      assertThat(lines[1]).contains("GROUP01")
+    }
+
+    @Test
+    fun `should return bad request when dosage endpoint missing both filters`() {
+      webTestClient
+        .method(HttpMethod.GET)
+        .uri("/reporting/dosage.csv")
+        .headers(setAuthorisation())
+        .accept(MediaType.parseMediaType("text/csv"))
+        .exchange()
+        .expectStatus().isBadRequest
+        .expectBody<String>().value { body ->
+          assertThat(body).contains("At least one of referralsCreatedSince or referralsCompletedAfter must be provided")
+        }
+    }
   private fun createGroup(code: String, regionName: String) {
     val facilitator = facilitatorRepository.save(FacilitatorEntityFactory().produce())
     val group = programmeGroupRepository.save(

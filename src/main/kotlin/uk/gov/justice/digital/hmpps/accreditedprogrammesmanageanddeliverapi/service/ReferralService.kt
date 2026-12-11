@@ -19,12 +19,14 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralStatusHistory
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralWithStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.SentenceEndDateDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.StatusUpdateResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.attendance.AttendanceHistoryResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.attendance.AttendanceHistorySession
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ldc.UpdateLdc
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.toApi
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.toApiWithStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.ClientResult
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.FindAndReferInterventionApiClient
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.model.FindAndReferReferralDetails
@@ -51,6 +53,8 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.mode
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.IntegrationActivityType.GET_LICENCE_CONDITION_MANAGER_DETAILS_N_DELIUS
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.IntegrationActivityType.GET_PERSONAL_DETAILS_N_DELIUS
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.IntegrationActivityType.GET_REQUIREMENT_MANAGER_DETAILS_N_DELIUS
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ASSESSMENT
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.PROGRAMME_COMPLETE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.UserActivityType.UPDATE_REFERRAL_SENTENCE_REFERENCE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.UserActivityType.UPDATE_REFERRAL_STATUS
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.UserActivityType.VIEW_REFERRAL
@@ -65,6 +69,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusHistoryRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusTransitionRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.AttendanceUtils
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.ReferralStatusUtils
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.SessionNameContext
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.SessionNameFormatter
@@ -92,7 +97,6 @@ class ReferralService(
   private val referralReportingLocationRepository: ReferralReportingLocationRepository,
   private val sentenceService: SentenceService,
   private val programmeGroupMembershipService: ProgrammeGroupMembershipService,
-  private val programmeGroupService: ProgrammeGroupService,
   private val sessionNameFormatter: SessionNameFormatter,
   private val referralStatusService: ReferralStatusService,
   private val referralCohortHistoryRepository: ReferralCohortHistoryRepository,
@@ -293,7 +297,7 @@ class ReferralService(
     val hasLdc = pniScore.hasLdc
 
     val awaitingAssessmentStatusDescription =
-      referralStatusDescriptionRepository.getAwaitingAssessmentStatusDescription()
+      referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ASSESSMENT)
 
     val personalDetails: NDeliusPersonalDetails? = getPersonalDetails(findAndReferReferralDetails.personReference)
 
@@ -309,7 +313,7 @@ class ReferralService(
 
     val statusHistoryEntity = ReferralStatusHistoryEntity(
       referral = referral,
-      referralStatusDescription = awaitingAssessmentStatusDescription,
+      referralStatusDescription = awaitingAssessmentStatusDescription!!,
       startDate = LocalDateTime.now(),
       additionalDetails = null,
       createdBy = DEFAULT_CREATED_BY_VALUE,
@@ -668,12 +672,12 @@ class ReferralService(
     // Admin/support flows can set force = true to deliberately apply a normally-invalid transition.
     if (!forceUpdate && transition == null && currentDescription.id != incomingReferralStatusDescription.id) {
       throw BusinessException(
-        "Invalid referral status transition: '${currentDescription.description}' -> '${incomingReferralStatusDescription.description}'",
+        "Invalid referral status transition: '${currentDescription.referralStatusType.displayName}' -> '${incomingReferralStatusDescription.referralStatusType.displayName}'",
       )
     }
 
     var message = "${referral.personForename} ${referral.personSurname}'s referral status is now ${
-      ReferralStatusUtils.formatStatus(incomingReferralStatusDescription.description)
+      ReferralStatusUtils.formatStatus(incomingReferralStatusDescription.referralStatusType.displayName)
     }."
     val activeGroupMembership = programmeGroupMembershipService.getCurrentlyAllocatedGroup(referral)
 
@@ -686,11 +690,11 @@ class ReferralService(
         activeGroupMembership.programmeGroup,
         createdBy,
       )
-      if (incomingReferralStatusDescription.description != "Programme complete") {
+      if (incomingReferralStatusDescription.referralStatusType.displayName != "Programme complete") {
         message =
           "${referral.personForename} ${referral.personSurname}'s referral status is now ${
             ReferralStatusUtils.formatStatus(
-              incomingReferralStatusDescription.description,
+              incomingReferralStatusDescription.referralStatusType.displayName,
             )
           }. They have been removed from group ${activeGroupMembership.programmeGroup.code}."
       }
@@ -711,7 +715,7 @@ class ReferralService(
     applicationEventPublisher.publishEvent(ReferralStatusUpdateEvent(referral.id!!))
 
     // If status changed to "Programme complete", check if completion event should be published
-    if (incomingReferralStatusDescription.description == "Programme complete") {
+    if (incomingReferralStatusDescription.referralStatusType == PROGRAMME_COMPLETE) {
       referralStatusService.checkAndPublishCompletionEvent(referral.id!!)
     }
     telemetryService.logToAppInsights(
@@ -819,7 +823,10 @@ class ReferralService(
                 session.endsAt.toLocalTime(),
                 capitaliseMidday = true,
               ),
-              attendanceStatus = programmeGroupService.getAttendanceTextFromOutcome(latestAttendance?.outcomeType),
+              attendanceStatus = AttendanceUtils.getAttendanceTextFromOutcome(
+                attendanceOutcomeCode = latestAttendance?.outcomeType?.code,
+                attendanceOutcomeDescription = latestAttendance?.outcomeType?.description,
+              ),
               hasNotes = latestAttendance?.notesHistory?.isNotEmpty() == true,
               isCatchup = session.isCatchup,
             )
@@ -847,7 +854,7 @@ class ReferralService(
 
     return referral?.let {
       val currentStatus =
-        it.statusHistories.maxByOrNull { history -> history.createdAt }?.referralStatusDescription?.description
+        it.statusHistories.maxByOrNull { history -> history.createdAt }?.referralStatusDescription?.referralStatusType?.displayName
           ?: "Unknown"
       ReferralOnProgrammeStatus(
         referralId = it.id!!,
@@ -859,6 +866,15 @@ class ReferralService(
         isOnProgramme = currentStatus == "On programme",
       )
     }
+  }
+
+//  @Transactional(readOnly = true)
+  fun getReferralsWithStatusHistoryByCrn(crn: String): List<ReferralWithStatusHistory> {
+    val referrals = referralRepository.findByCrn(crn)
+    if (referrals.isEmpty()) {
+      throw NotFoundException("No referrals found for CRN $crn")
+    }
+    return referrals.map { it.toApiWithStatusHistory() }
   }
 
   private fun getPersonalDetails(crn: String) = when (val result = nDeliusIntegrationApiClient.getPersonalDetails(crn)) {

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ErrorResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralOnProgrammeStatus
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralWithStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ReferralService
 
@@ -56,4 +57,37 @@ class ReferralStatusController(
   ): ResponseEntity<ReferralOnProgrammeStatus> = referralService.getReferralOnProgrammeStatus(crn)?.let {
     ResponseEntity.ok(it)
   } ?: throw NotFoundException("Referral with id $crn not found")
+
+  @Operation(
+    tags = ["Referral Status"],
+    summary = "Retrieve all referrals with their complete status history for a CRN",
+    operationId = "getReferralsWithStatusHistoryByCrn",
+    responses = [
+      ApiResponse(
+        responseCode = "200",
+        description = "List of referrals with their status history",
+        content = [Content(schema = Schema(implementation = Array<ReferralWithStatusHistory>::class))],
+      ),
+      ApiResponse(
+        responseCode = "401",
+        description = "Unauthorised",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+      ApiResponse(
+        responseCode = "403",
+        description = "Forbidden",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+      ApiResponse(
+        responseCode = "404",
+        description = "No referrals found for this CRN",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+    ],
+    security = [SecurityRequirement(name = "bearerAuth")],
+  )
+  @GetMapping("/crn/{crn}/status-history", produces = [MediaType.APPLICATION_JSON_VALUE])
+  fun getReferralsWithStatusHistoryByCrn(
+    @PathVariable @Parameter(description = "The CRN of a person", required = true) crn: String,
+  ): ResponseEntity<List<ReferralWithStatusHistory>> = ResponseEntity.ok(referralService.getReferralsWithStatusHistoryByCrn(crn))
 }

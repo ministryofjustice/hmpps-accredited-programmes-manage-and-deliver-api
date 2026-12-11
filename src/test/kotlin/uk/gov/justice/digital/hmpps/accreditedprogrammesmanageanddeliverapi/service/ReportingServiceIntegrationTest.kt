@@ -26,6 +26,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.fact
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.ProgrammeGroupMembershipFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.SessionFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.PROGRAMME_COMPLETE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.FacilitatorRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ModuleSessionTemplateRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ProgrammeGroupMembershipRepository
@@ -342,6 +343,15 @@ class ReportingServiceIntegrationTest : IntegrationTestBase() {
       assertThat(row).describedAs("not scheduled").containsEntry("M6 S1 Future me plan", "")
     }
 
+    createGroupWithSessions(
+      groupCode = "GROUP_A",
+      groupCreatedAt = LocalDateTime.parse("2026-05-10T10:00:00"),
+      firstSessionAt = LocalDateTime.parse("2026-05-20T09:00:00"),
+      firstSessionCreatedAt = LocalDateTime.parse("2026-05-10T10:00:00"),
+      secondSessionAt = LocalDateTime.parse("2026-05-20T13:00:00"),
+      secondSessionCreatedAt = LocalDateTime.parse("2026-05-12T08:30:00"),
+      includeFutureSession = true,
+    )
     @Test
     fun `should count a PoP once when they are scheduled for a main session and its catch-up`() {
       val missedSession = createReferral("X000001")
@@ -573,6 +583,59 @@ class ReportingServiceIntegrationTest : IntegrationTestBase() {
       assertThat(row).containsEntry("M2 S1 Introduction to Building Choices", "EARLIER - 2026-03-09 - Non-Catch Up")
     }
 
+  @Test
+  fun `should return dosage report csv with session columns and group codes per session`() {
+    val referral = referralRepository.save(
+      ReferralEntityFactory()
+        .withInterventionName("Building Choices")
+        .withCreatedAt(LocalDateTime.parse("2026-05-10T09:00:00"))
+        .withSourcedFrom(ReferralEntitySourcedFrom.LICENCE_CONDITION)
+        .withEventId("LIC-123")
+        .withCrn("CRN12345")
+        .produce(),
+    )
+    referralReportingLocationRepository.save(
+      ReferralReportingLocationFactory(referral)
+        .withRegionName("North East")
+        .withPduName("Leeds PDU")
+        .withReportingTeam("Leeds Office")
+        .produce(),
+    )
+    referralStatusHistoryRepository.save(
+      ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.parse("2026-05-22T09:00:00"))
+        .produce(referral, referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)!!),
+    )
+
+    val firstGroup = programmeGroupRepository.save(
+      ProgrammeGroupFactory()
+        .withCode("GROUP-A")
+        .withRegionName("North East")
+        .withEarliestStartDate(LocalDate.parse("2026-05-10"))
+        .produce(),
+    )
+    val secondGroup = programmeGroupRepository.save(
+      ProgrammeGroupFactory()
+        .withCode("GROUP-B")
+        .withRegionName("North East")
+        .withEarliestStartDate(LocalDate.parse("2026-05-12"))
+        .produce(),
+    )
+
+    val firstMembership = programmeGroupMembershipRepository.save(
+      ProgrammeGroupMembershipFactory(referral, firstGroup)
+        .withCreatedAt(LocalDateTime.parse("2026-05-10T09:00:00"))
+        .withDeletedAt(LocalDateTime.parse("2026-05-12T08:59:00"))
+        .produce(),
+    )
+    val secondMembership = programmeGroupMembershipRepository.save(
+      ProgrammeGroupMembershipFactory(referral, secondGroup)
+        .withCreatedAt(LocalDateTime.parse("2026-05-12T09:00:00"))
+        .produce(),
+    )
+
+    val introTemplate = moduleSessionTemplateRepository.findByName("Introduction to Building Choices")!!
+    val understandingTemplate = moduleSessionTemplateRepository.findByName("Understanding myself")!!
     @Test
     fun `should use the latest attendance when it has been amended`() {
       val group = createGroup("GROUP01", gettingStartedAt = null)
