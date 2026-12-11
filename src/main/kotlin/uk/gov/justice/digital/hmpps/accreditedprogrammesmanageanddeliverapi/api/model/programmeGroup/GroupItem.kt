@@ -64,7 +64,8 @@ data class GroupItem(
   @get:Schema(
     example = "1 January 2030",
     required = false,
-    description = "The end date of the person's sentence.",
+    description = "The end date of the person's sentence, in d MMMM yyyy format.",
+    implementation = String::class,
   )
   @get:JsonProperty("sentenceEndDate", required = false)
   @get:JsonFormat(pattern = "d MMMM yyyy")
@@ -73,7 +74,8 @@ data class GroupItem(
   @get:Schema(
     example = "1 January 2030",
     required = false,
-    description = "The licence expiry date. Populated for licence cases and null for requirement cases.",
+    description = "The licence expiry date, in d MMMM yyyy format. Populated for licence cases and null for requirement cases.",
+    implementation = String::class,
   )
   @get:JsonProperty("licenceExpiryDate", required = false)
   @get:JsonFormat(pattern = "d MMMM yyyy")

@@ -15,6 +15,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.ProgrammeGroupCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.ProgrammeGroupCohort.GENERAL
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.GroupPageTab.WAITLIST
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CodeDescription
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.GroupWaitlistItemViewEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ModuleRepository
@@ -112,6 +113,28 @@ class ProgrammeGroupServiceTest {
         .contains("Region for username $username not found"),
     )
     verify { userService.getUserRegions(username) }
+  }
+
+  @Test
+  fun shouldThrowNotFoundExceptionWhenGroupCodeDoesNotExistInUserRegionOnGetGroupInRegion() {
+    // Given
+    val username = "user1"
+    val groupCode = "group1"
+    val regionDescription = "Test Region"
+    every { userService.getUserRegions(username) } returns listOf(CodeDescription("REGION_CODE", regionDescription))
+    every { programmeGroupRepository.findByCodeAndRegionName(groupCode, regionDescription) } returns null
+
+    // When
+    val exception = assertThrows<NotFoundException> {
+      service.getGroupInRegion(groupCode, username)
+    }
+
+    // Then
+    assertTrue(
+      exception.message!!
+        .contains("Group with code $groupCode not found in region $regionDescription"),
+    )
+    verify { programmeGroupRepository.findByCodeAndRegionName(groupCode, regionDescription) }
   }
 
   @Test

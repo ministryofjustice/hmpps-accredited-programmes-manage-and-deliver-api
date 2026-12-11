@@ -49,7 +49,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.UserTeamMember
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupDaysAndTimes
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSexDetails
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSex
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupTreatmentManagerAndFacilitatorDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.toApi
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.GroupPageByRegionTab
@@ -420,13 +420,18 @@ class ProgrammeGroupController(
         description = "Forbidden. The client is not authorised to retrieve group details.",
         content = [Content(schema = Schema(implementation = ErrorResponse::class))],
       ),
+      ApiResponse(
+        responseCode = "404",
+        description = "Group not found",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
     ],
     security = [SecurityRequirement(name = "bearerAuth")],
   )
   @GetMapping("/group/{groupCode}/details")
-  fun getGroupInRegion(@PathVariable groupCode: String): ResponseEntity<Group>? {
+  fun getGroupInRegion(@PathVariable groupCode: String): ResponseEntity<Group> {
     val username = authenticationUtils.getUsername()
-    return ResponseEntity.ok(programmeGroupService.getGroupInRegion(groupCode, username)?.toApi())
+    return ResponseEntity.ok(programmeGroupService.getGroupInRegion(groupCode, username).toApi())
   }
 
   @Operation(
@@ -438,7 +443,7 @@ class ProgrammeGroupController(
       ApiResponse(
         responseCode = "200",
         description = "Returns group details if exists",
-        content = [Content(schema = Schema(implementation = GroupDetailsResponse::class))],
+        content = [Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = Schema(implementation = GroupDetailsResponse::class))],
       ),
       ApiResponse(
         responseCode = "400",
@@ -459,7 +464,7 @@ class ProgrammeGroupController(
     security = [SecurityRequirement(name = "bearerAuth")],
   )
   @GetMapping("/bff/group/{groupId}/details")
-  fun getGroupDetails(@PathVariable groupId: UUID): ResponseEntity<GroupDetailsResponse>? = ResponseEntity.ok(programmeGroupService.getGroupDetails(groupId))
+  fun getGroupDetails(@PathVariable groupId: UUID): ResponseEntity<GroupDetailsResponse> = ResponseEntity.ok(programmeGroupService.getGroupDetails(groupId))
 
   @Operation(
     tags = ["Programme Group controller"],
@@ -997,7 +1002,7 @@ class ProgrammeGroupController(
         content = [
           Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE,
-            schema = Schema(implementation = GroupSexDetails::class),
+            schema = Schema(implementation = GroupSex::class),
           ),
         ],
       ),
@@ -1038,7 +1043,7 @@ class ProgrammeGroupController(
     "/bff/group/{groupId}/group-sex-details",
     produces = [MediaType.APPLICATION_JSON_VALUE],
   )
-  fun getGroupSexDetails(@PathVariable groupId: UUID): ResponseEntity<GroupSexDetails> = ResponseEntity.ok(programmeGroupService.getEditSexForGroup(groupId))
+  fun getGroupSexDetails(@PathVariable groupId: UUID): ResponseEntity<GroupSex> = ResponseEntity.ok(programmeGroupService.getEditSexForGroup(groupId))
 
   @Operation(
     tags = ["Programme Group controller"],

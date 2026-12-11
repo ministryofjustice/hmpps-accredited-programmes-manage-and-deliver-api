@@ -33,7 +33,8 @@ data class Referral(
   @get:Schema(
     example = "2025-07-09T10:15:30",
     required = true,
-    description = "The date and time that this referral was created.",
+    description = "The local date and time that this referral was created, in ISO format with optional fractional seconds and no timezone.",
+    implementation = String::class,
   )
   @get:JsonProperty("createdAt", required = true)
   val createdAt: LocalDateTime,

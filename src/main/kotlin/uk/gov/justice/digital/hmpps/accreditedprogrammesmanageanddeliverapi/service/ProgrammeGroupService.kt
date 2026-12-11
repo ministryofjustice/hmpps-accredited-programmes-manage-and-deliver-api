@@ -34,7 +34,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.UpdateGroupResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupDaysAndTimes
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSexDetails
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSex
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupTreatmentManagerAndFacilitatorDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.fromDateTime
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.toApi
@@ -484,11 +484,12 @@ class ProgrammeGroupService(
     )
   }
 
-  fun getGroupInRegion(groupCode: String, username: String): ProgrammeGroupEntity? {
+  fun getGroupInRegion(groupCode: String, username: String): ProgrammeGroupEntity {
     val userRegion = userService.getUserRegions(username).firstOrNull()
       ?: throw NotFoundException("Region for username $username not found")
 
     return programmeGroupRepository.findByCodeAndRegionName(groupCode, userRegion.description)
+      ?: throw NotFoundException("Group with code $groupCode not found in region ${userRegion.description}")
   }
 
   fun getGroupDetails(groupId: UUID): GroupDetailsResponse {
@@ -537,7 +538,8 @@ class ProgrammeGroupService(
     // Main group sessions show "All" rather than each person, so only the other sessions need an access check
     val accessByCrn = userAccessService.determineUserAccess(
       authenticationUtils.getUsername(),
-      sessions.filterNot { it.sessionType == SessionType.GROUP && !it.isCatchup && it.attendees.size == groupMemberCount }.flatMap { session -> session.attendees.map { it.referral.crn } },
+      sessions.filterNot { it.sessionType == SessionType.GROUP && !it.isCatchup && it.attendees.size == groupMemberCount }
+        .flatMap { session -> session.attendees.map { it.referral.crn } },
     )
 
     val modules = group.accreditedProgrammeTemplate?.modules.orEmpty().map { module ->
@@ -617,14 +619,14 @@ class ProgrammeGroupService(
     )
   }
 
-  fun getEditSexForGroup(groupId: UUID): GroupSexDetails {
+  fun getEditSexForGroup(groupId: UUID): GroupSex {
     val programmeGroup = programmeGroupRepository.findByIdOrNull(groupId)
       ?: throw NotFoundException("Group with id $groupId not found")
 
-    return GroupSexDetails(
+    return GroupSex(
       captionText = "Edit group ${programmeGroup.code}",
       radios = ProgrammeGroupSexEnum.entries.map { sex ->
-        GroupSexDetails.RadioOptions(
+        GroupSex.GroupSexRadioOption(
           text = sex.label,
           value = sex.name,
           selected = sex == programmeGroup.sex,
