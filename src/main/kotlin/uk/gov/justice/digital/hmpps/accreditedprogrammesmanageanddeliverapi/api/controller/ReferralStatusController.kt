@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ErrorResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralOnProgrammeStatus
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralWithStatusHistory
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.toApiWithStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ReferralService
 
@@ -90,11 +89,5 @@ class ReferralStatusController(
   @GetMapping("/crn/{crn}/status-history", produces = [MediaType.APPLICATION_JSON_VALUE])
   fun getReferralsWithStatusHistoryByCrn(
     @PathVariable @Parameter(description = "The CRN of a person", required = true) crn: String,
-  ): ResponseEntity<List<ReferralWithStatusHistory>> {
-    val referrals = referralService.getReferralsByCrn(crn)
-    if (referrals.isEmpty()) {
-      throw NotFoundException("No referrals found for CRN $crn")
-    }
-    return ResponseEntity.ok(referrals.map { it.toApiWithStatusHistory() })
-  }
+  ): ResponseEntity<List<ReferralWithStatusHistory>> = ResponseEntity.ok(referralService.getReferralsWithStatusHistoryByCrn(crn))
 }

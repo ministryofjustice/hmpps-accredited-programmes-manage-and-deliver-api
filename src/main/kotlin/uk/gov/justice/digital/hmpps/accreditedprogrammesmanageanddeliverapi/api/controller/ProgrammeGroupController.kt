@@ -277,6 +277,10 @@ class ProgrammeGroupController(
       description = "The referralId (UUID) of a referral",
       required = true,
     ) referralId: UUID,
+    @RequestParam(required = false, defaultValue = "false") @Parameter(
+      description = "Whether the referral was previously on the programme",
+      required = false,
+    ) previouslyOnProgramme: Boolean,
     @Valid
     @RequestBody allocateToGroupRequest: AllocateToGroupRequest,
   ): ResponseEntity<AllocateToGroupResponse> {
@@ -285,10 +289,12 @@ class ProgrammeGroupController(
       groupId,
       authenticationHolder.username ?: "SYSTEM",
       allocateToGroupRequest.additionalDetails,
+      previouslyOnProgramme,
     )
 
+    val statusText = if (previouslyOnProgramme) "On programme" else "Scheduled"
     val response = AllocateToGroupResponse(
-      message = "${referral.personForename} ${referral.personSurname} was added to this group. Their referral status is now Scheduled.",
+      message = "${referral.personForename} ${referral.personSurname} was added to this group. Their referral status is now $statusText.",
     )
 
     return ResponseEntity.status(HttpStatus.OK).body(response)

@@ -20,6 +20,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.enti
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralStatusHistoryEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.listener.ReferralStatusUpdateEvent
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.ON_PROGRAMME
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.SCHEDULED
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.UserActivityType.ASSIGN_REFERRAL_TO_GROUP
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.UserActivityType.REMOVE_REFERRAL_FROM_GROUP
@@ -51,6 +52,7 @@ class ProgrammeGroupMembershipService(
     groupId: UUID,
     allocatedToGroupBy: String,
     additionalDetails: String,
+    previouslyOnProgramme: Boolean = false,
   ): ReferralEntity {
     val referral = referralRepository.findByIdOrNull(referralId)
       ?: throw NotFoundException("Referral with id $referralId not found")
@@ -75,10 +77,11 @@ class ProgrammeGroupMembershipService(
 
     referral.programmeGroupMemberships.add(ProgrammeGroupMembershipEntity(referral = referral, programmeGroup = group))
 
+    val statusType = if (previouslyOnProgramme) ON_PROGRAMME else SCHEDULED
     val statusHistory =
       ReferralStatusHistoryEntity(
         referral = referral,
-        referralStatusDescription = referralStatusDescriptionRepository.findByReferralStatusType(SCHEDULED)!!,
+        referralStatusDescription = referralStatusDescriptionRepository.findByReferralStatusType(statusType)!!,
         additionalDetails = additionalDetails,
         createdBy = allocatedToGroupBy,
       )
