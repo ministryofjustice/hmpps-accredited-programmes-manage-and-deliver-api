@@ -488,12 +488,7 @@ class SessionController(
       ApiResponse(
         responseCode = "204",
         description = "Session facilitators updated successfully",
-        content = [
-          Content(
-            mediaType = MediaType.APPLICATION_JSON_VALUE,
-            schema = Schema(implementation = String::class),
-          ),
-        ],
+        content = [Content()],
       ),
       ApiResponse(
         responseCode = "401",
@@ -536,9 +531,9 @@ class SessionController(
   fun editSessionFacilitators(
     @PathVariable sessionId: UUID,
     @RequestBody @Valid @NotEmpty(message = "Session facilitators cannot be empty") editSessionFacilitatorsRequest: List<EditSessionFacilitatorRequest>,
-  ): ResponseEntity<String> {
+  ): ResponseEntity<Void> {
     sessionService.editSessionFacilitators(sessionId, editSessionFacilitatorsRequest)
-    return ResponseEntity.ok("The people responsible for this session have been updated.")
+    return ResponseEntity.noContent().build()
   }
 
   @Operation(
