@@ -76,21 +76,23 @@ data class CreateGroupRequest(
 )
 
 data class CreateGroupTeamMember(
+  @field:NotNull(message = "facilitator forename must not be null")
   @field:Schema(
     example = "John",
     required = true,
     description = "The forename of the facilitator for the group.",
   )
   @get:JsonProperty("facilitatorForename", required = true)
-  val facilitatorForename: String,
+  var facilitatorForename: String,
 
+  @field:NotNull(message = "facilitator surname must not be null")
   @field:Schema(
     example = "Smith",
     required = true,
     description = "The surname of the facilitator for the group.",
   )
   @get:JsonProperty("facilitatorSurname", required = true)
-  val facilitatorSurname: String,
+  var facilitatorSurname: String,
 
   @field:Schema(
     example = "William",
@@ -103,22 +105,22 @@ data class CreateGroupTeamMember(
 
   @field:NotNull(message = "facilitatorCode must not be null")
   @get:JsonProperty("facilitatorCode", required = true)
-  @field:Schema(description = "The code of the facilitator for the group")
+  @field:Schema(description = "The code of the facilitator for the group", required = true)
   var facilitatorCode: String,
 
-  @field:NotNull
+  @field:NotNull(message = "The team name must not be null")
   @get:JsonProperty("teamName", required = true)
-  @field:Schema(description = "The name of the team that the member belongs to")
+  @field:Schema(description = "The name of the team that the member belongs to", required = true)
   var teamName: String,
 
-  @field:NotNull
+  @field:NotNull(message = "The team code must not be null")
   @get:JsonProperty("teamCode", required = true)
-  @field:Schema(description = "The code of the team that the member belongs to")
+  @field:Schema(description = "The code of the team that the member belongs to", required = true)
   var teamCode: String,
 
   @field:NotNull(message = "teamMemberType must not be null")
   @get:JsonProperty("teamMemberType", required = true)
-  @field:Schema(description = "The type of the facilitator for the group")
+  @field:Schema(description = "The type of the facilitator for the group", required = true)
   var teamMemberType: CreateGroupTeamMemberType,
 )
 

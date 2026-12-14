@@ -240,7 +240,8 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       .returnResult().responseBody!!
       .let(objectMapper::readTree)
 
-    val response = docs["paths"]["/bff/group/{groupId}/details"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    val response =
+      docs["paths"]["/bff/group/{groupId}/details"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assertThat(response["\$ref"].asText()).isEqualTo("#/components/schemas/GroupDetailsResponse")
 
     val schema = docs["components"]["schemas"]["GroupDetailsResponse"]
@@ -260,8 +261,18 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
 
     val teamMember = docs["components"]["schemas"]["CreateGroupTeamMember"]
     assertThat(teamMember["required"].map { it.asText() })
-      .containsExactlyInAnyOrder("facilitatorForename", "facilitatorSurname", "facilitatorCode", "teamName", "teamCode", "teamMemberType")
-    assertThat(teamMember["properties"]["facilitatorMiddleNames"]["type"].map { it.asText() }).containsExactlyInAnyOrder("string", "null")
+      .containsExactlyInAnyOrder(
+        "facilitatorForename",
+        "facilitatorSurname",
+        "facilitatorCode",
+        "teamName",
+        "teamCode",
+        "teamMemberType",
+      )
+    assertThat(teamMember["properties"]["facilitatorMiddleNames"]["type"].map { it.asText() }).containsExactlyInAnyOrder(
+      "string",
+      "null",
+    )
   }
 
   @Nested
@@ -277,8 +288,6 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val caseReferenceNumbers = referrals.map { it.crn }.toTypedArray()
 
       nDeliusApiStubs.stubAccessCheck(true, *caseReferenceNumbers)
-
-      referrals.map { it.crn }.toList()
 
       // Allocate one referral to a group with 'Awaiting allocation' status to ensure it's not returned as part of our waitlist data
       val referral = referrals.first()
@@ -947,7 +956,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val groupMembership2 = testDataGenerator.allocateReferralsToGroup(listOf(referral2), group4).first()
       val groupMembership3 =
         testDataGenerator.allocateReferralsToGroup(listOf(referral3), group6, deletedAt = LocalDateTime.now()).first()
-      testDataGenerator.allocateReferralsToGroup(listOf(referral4), group5).first()
+      testDataGenerator.allocateReferralsToGroup(listOf(referral4), group5)
 
       // Set up PPR for group6/referral3 (Completed group)
       setupPostProgrammeReviewForGroup(group6, listOf(groupMembership3), attended = true)

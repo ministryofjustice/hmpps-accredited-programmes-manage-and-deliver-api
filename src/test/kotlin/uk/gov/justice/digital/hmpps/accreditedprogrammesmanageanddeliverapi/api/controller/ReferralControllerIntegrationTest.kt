@@ -878,7 +878,6 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         referralEntity,
         listOf(statusHistory, cohortHistory),
       )
-      referralRepository.findByCrn(referralEntity.crn)[0]
 
       nDeliusApiStubs.stubAccessCheck(granted = true, referralEntity.crn)
       nDeliusApiStubs.stubPersonalDetailsResponse(nDeliusPersonalDetails)
@@ -926,7 +925,6 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         referralEntity,
         listOf(statusHistory, cohortHistory),
       )
-      referralRepository.findByCrn(referralEntity.crn)[0]
 
       nDeliusApiStubs.stubAccessCheck(granted = true, referralEntity.crn)
       nDeliusApiStubs.stubPersonalDetailsResponse(nDeliusPersonalDetails)

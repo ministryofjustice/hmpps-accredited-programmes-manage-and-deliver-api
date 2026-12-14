@@ -74,7 +74,7 @@ class ReferralCaseListItemViewEntity(
   var sentenceEndDate: LocalDate? = null,
 
   @Nullable
-  @Column("licence_expiry_date")
+  @Column(name = "licence_expiry_date")
   var licenceExpiryDate: LocalDate? = null,
 
   @Nullable
