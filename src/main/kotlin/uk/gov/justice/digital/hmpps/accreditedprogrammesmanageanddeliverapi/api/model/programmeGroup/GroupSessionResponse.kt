@@ -35,11 +35,13 @@ data class GroupSessionResponse(
 
   @get:JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
   @field:Schema(
-    description = "The unformatted end date and time of the session for sorting",
+    description = "The end date and time of the session for sorting, in yyyy-MM-dd HH:mm:ss format",
+    example = "2023-01-12 13:30:00",
+    implementation = String::class,
   )
   val unformattedEndDate: LocalDateTime,
 
-  @field:Schema(description = "The date of the session", required = true, example = "Thursday 12 January 2023")
+  @field:Schema(description = "The date of the session in EEEE d MMMM yyyy format", required = true, example = "Thursday 12 January 2023", implementation = String::class)
   @get:JsonFormat(pattern = "EEEE d MMMM yyyy")
   val date: LocalDate,
 

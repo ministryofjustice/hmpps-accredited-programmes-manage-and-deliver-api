@@ -4,8 +4,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.media.Schema
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.ProgrammeGroupSexEnum
 
-@Schema(description = "Response model for the edit genderpage")
-data class GroupSexDetails(
+@Schema(description = "Response model for the edit group gender page")
+data class GroupSex(
   @Schema(
     example = "Select a gender",
     required = true,
@@ -33,11 +33,11 @@ data class GroupSexDetails(
     description = "List of radio button options for gender selection",
   )
   @get:JsonProperty("radios", required = true)
-  val radios: List<RadioOptions>,
+  val radios: List<GroupSexRadioOption>,
 ) {
 
   @Schema(description = "A single radio button option")
-  data class RadioOptions(
+  data class GroupSexRadioOption(
     @Schema(
       example = "Male",
       required = true,
@@ -47,8 +47,9 @@ data class GroupSexDetails(
     val text: String,
 
     @Schema(
+      required = true,
       enumAsRef = true,
-      description = "Gender for the Programme Group.",
+      description = "Gender for the Programme Group",
       implementation = ProgrammeGroupSexEnum::class,
     )
     @get:JsonProperty("value", required = true)

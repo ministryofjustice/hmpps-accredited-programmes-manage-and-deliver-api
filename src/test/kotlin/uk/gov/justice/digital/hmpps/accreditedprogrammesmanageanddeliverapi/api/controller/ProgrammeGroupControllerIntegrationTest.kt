@@ -50,7 +50,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.UserTeamMember
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupDaysAndTimes
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSexDetails
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSex
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupTreatmentManagerAndFacilitatorDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.CreateGroupTeamMemberType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.ProgrammeGroupSexEnum
@@ -234,6 +234,51 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
     }
   }
 
+  @Test
+  fun `group details response has the correct OpenAPI schema`() {
+    val docs = webTestClient.get()
+      .uri("/v3/api-docs")
+      .exchange()
+      .expectStatus().isOk
+      .expectBody(String::class.java)
+      .returnResult().responseBody!!
+      .let(objectMapper::readTree)
+
+    val response =
+      docs["paths"]["/bff/group/{groupId}/details"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assertThat(response["\$ref"].asText()).isEqualTo("#/components/schemas/GroupDetailsResponse")
+
+    val schema = docs["components"]["schemas"]["GroupDetailsResponse"]
+    assertThat(schema["type"].asText()).isEqualTo("object")
+    assertThat(schema["required"].map { it.asText() }).containsExactlyInAnyOrder(
+      "id", "code", "regionName", "pduName", "pduCode", "deliveryLocation", "deliveryLocationCode",
+      "cohort", "sex", "daysAndTimes", "currentlyAllocatedNumber", "treatmentManager", "facilitators",
+    )
+    val properties = schema["properties"]
+    assertThat(properties["startDate"]["type"].map { it.asText() }).containsExactlyInAnyOrder("string", "null")
+    assertThat(properties["startDate"].has("format")).isFalse()
+    assertThat(properties["coverFacilitators"]["type"].map { it.asText() }).containsExactlyInAnyOrder("array", "null")
+    assertThat(properties["cohort"]["enum"].map { it.asText() })
+      .containsExactlyInAnyOrderElementsOf(ProgrammeGroupCohort.entries.map { it.label })
+    assertThat(properties["sex"]["enum"].map { it.asText() })
+      .containsExactlyInAnyOrderElementsOf(ProgrammeGroupSexEnum.entries.map { it.label })
+
+    val teamMember = docs["components"]["schemas"]["CreateGroupTeamMember"]
+    assertThat(teamMember["required"].map { it.asText() })
+      .containsExactlyInAnyOrder(
+        "facilitatorForename",
+        "facilitatorSurname",
+        "facilitatorCode",
+        "teamName",
+        "teamCode",
+        "teamMemberType",
+      )
+    assertThat(teamMember["properties"]["facilitatorMiddleNames"]["type"].map { it.asText() }).containsExactlyInAnyOrder(
+      "string",
+      "null",
+    )
+  }
+
   @Nested
   @DisplayName("Get Group details")
   inner class GetGroupAllocations {
@@ -247,8 +292,6 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val caseReferenceNumbers = referrals.map { it.crn }.toTypedArray()
 
       nDeliusApiStubs.stubAccessCheck(true, *caseReferenceNumbers)
-
-      referrals.map { it.crn }.toList()
 
       // Allocate one referral to a group with 'Awaiting allocation' status to ensure it's not returned as part of our waitlist data
       val referral = referrals.first()
@@ -924,7 +967,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val groupMembership2 = testDataGenerator.allocateReferralsToGroup(listOf(referral2), group4).first()
       val groupMembership3 =
         testDataGenerator.allocateReferralsToGroup(listOf(referral3), group6, deletedAt = LocalDateTime.now()).first()
-      testDataGenerator.allocateReferralsToGroup(listOf(referral4), group5).first()
+      testDataGenerator.allocateReferralsToGroup(listOf(referral4), group5)
 
       // Set up PPR for group6/referral3 (Completed group)
       setupPostProgrammeReviewForGroup(group6, listOf(groupMembership3), attended = true)
@@ -2910,7 +2953,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `return 200 and empty body when group does not exist in region`() {
+    fun `return 404 with structured error when group does not exist in region`() {
       val groupCode = "AAA111"
       val groupRegion = "TEST REGION"
       nDeliusApiStubs.stubUserTeamsResponse(
@@ -2922,11 +2965,14 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val group = ProgrammeGroupFactory().withCode(groupCode).withRegionName(groupRegion).produce()
       testDataGenerator.createGroup(group)
 
-      performRequestAndExpectStatusNoBody(
+      val response = performRequestAndExpectStatus(
         httpMethod = HttpMethod.GET,
         uri = "/group/${group.code}/details",
-        expectedResponseStatus = HttpStatus.OK.value(),
+        returnType = object : ParameterizedTypeReference<ErrorResponse>() {},
+        expectedResponseStatus = HttpStatus.NOT_FOUND.value(),
       )
+
+      assertThat(response.status).isEqualTo(HttpStatus.NOT_FOUND.value())
     }
 
     @Test
@@ -4157,7 +4203,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
                 Participant(
                   name = PersonName(
                     forename = "All",
-                    surname = "All",
+                    surname = "",
                   ),
                 ),
               )
@@ -5541,7 +5587,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val response = performRequestAndExpectOk(
         httpMethod = HttpMethod.GET,
         uri = "/bff/group/${group.id}/group-sex-details",
-        returnType = object : ParameterizedTypeReference<GroupSexDetails>() {},
+        returnType = object : ParameterizedTypeReference<GroupSex>() {},
       )
 
       // Then
@@ -5565,7 +5611,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val response = performRequestAndExpectOk(
         httpMethod = HttpMethod.GET,
         uri = "/bff/group/${group.id}/group-sex-details",
-        returnType = object : ParameterizedTypeReference<GroupSexDetails>() {},
+        returnType = object : ParameterizedTypeReference<GroupSex>() {},
       )
 
       // Then
@@ -5587,7 +5633,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val response = performRequestAndExpectOk(
         httpMethod = HttpMethod.GET,
         uri = "/bff/group/${group.id}/group-sex-details",
-        returnType = object : ParameterizedTypeReference<GroupSexDetails>() {},
+        returnType = object : ParameterizedTypeReference<GroupSex>() {},
       )
 
       // Then
@@ -5609,7 +5655,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val response = performRequestAndExpectOk(
         httpMethod = HttpMethod.GET,
         uri = "/bff/group/${group.id}/group-sex-details",
-        returnType = object : ParameterizedTypeReference<GroupSexDetails>() {},
+        returnType = object : ParameterizedTypeReference<GroupSex>() {},
       )
 
       // Then
