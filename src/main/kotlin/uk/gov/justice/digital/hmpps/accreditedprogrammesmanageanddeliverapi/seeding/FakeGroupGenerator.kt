@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.see
 import net.datafaker.Faker
 import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AmOrPm
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.CreateGroupRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.CreateGroupSessionSlot
@@ -46,8 +47,10 @@ class FakeGroupGenerator {
   }
 
   private fun teamMember(faker: Faker, type: CreateGroupTeamMemberType) = CreateGroupTeamMember(
-    facilitatorForename = faker.name().firstName(),
-    facilitatorSurname = faker.name().lastName(),
+    facilitator = PersonName(
+      forename = faker.name().firstName(),
+      surname = faker.name().lastName(),
+    ),
     facilitatorCode = "SEEDFAC${faker.number().digits(3)}",
     teamName = "Seeded Team",
     teamCode = "SEED_TEAM",

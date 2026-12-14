@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup
 
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.CreateGroupTeamMember
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.CreateGroupTeamMemberType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.randomUppercaseString
@@ -24,9 +25,11 @@ class CreateGroupTeamMemberFactory {
   fun withTeamMemberType(teamMemberType: CreateGroupTeamMemberType) = apply { this.teamMemberType = teamMemberType }
 
   fun produce(): CreateGroupTeamMember = CreateGroupTeamMember(
-    facilitatorForename = this.facilitatorForename,
-    facilitatorSurname = this.facilitatorSurname,
-    facilitatorMiddleNames = this.facilitatorMiddleNames,
+    facilitator = PersonName(
+      forename = this.facilitatorForename,
+      middleNames = this.facilitatorMiddleNames,
+      surname = this.facilitatorSurname,
+    ),
     facilitatorCode = this.facilitatorCode,
     teamName = this.teamName,
     teamCode = this.teamCode,
@@ -41,8 +44,10 @@ class CreateGroupTeamMemberFactory {
     ndeliusTeamCode: String? = null,
     teamMemberType: CreateGroupTeamMemberType? = null,
   ): CreateGroupTeamMember = CreateGroupTeamMember(
-    facilitatorForename = facilitatorForename ?: randomWord(1..2).toString(),
-    facilitatorSurname = facilitatorSurname ?: randomWord(1..2).toString(),
+    facilitator = PersonName(
+      forename = facilitatorForename ?: randomWord(1..2).toString(),
+      surname = facilitatorSurname ?: randomWord(1..2).toString(),
+    ),
     facilitatorCode = personCode ?: randomUppercaseString(),
     teamName = ndeliusTeamName ?: randomWord(1..2).toString(),
     teamCode = ndeliusTeamCode ?: randomUppercaseString(),

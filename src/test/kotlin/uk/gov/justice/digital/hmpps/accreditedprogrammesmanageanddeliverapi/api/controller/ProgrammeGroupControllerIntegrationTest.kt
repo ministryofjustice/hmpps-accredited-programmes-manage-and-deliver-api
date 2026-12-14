@@ -262,14 +262,20 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
     val teamMember = docs["components"]["schemas"]["CreateGroupTeamMember"]
     assertThat(teamMember["required"].map { it.asText() })
       .containsExactlyInAnyOrder(
-        "facilitatorForename",
-        "facilitatorSurname",
+        "facilitator",
         "facilitatorCode",
         "teamName",
         "teamCode",
         "teamMemberType",
       )
-    assertThat(teamMember["properties"]["facilitatorMiddleNames"]["type"].map { it.asText() }).containsExactlyInAnyOrder(
+
+    val personName = docs["components"]["schemas"]["PersonName"]
+    assertThat(personName["required"].map { it.asText() })
+      .containsExactlyInAnyOrder(
+        "forename",
+        "surname",
+      )
+    assertThat(personName["properties"]["middleNames"]["type"].map { it.asText() }).containsExactlyInAnyOrder(
       "string",
       "null",
     )
@@ -3643,8 +3649,10 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         referralIds = listOf(UUID.randomUUID()),
         facilitators = listOf(
           CreateGroupTeamMember(
-            facilitatorForename = "Test",
-            facilitatorSurname = "Facilitator",
+            facilitator = PersonName(
+              forename = "Test",
+              surname = "Facilitator",
+            ),
             facilitatorCode = "FAC001",
             teamName = "Test Team",
             teamCode = "TEAM001",
@@ -5816,24 +5824,30 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       // Given
       val teamMembers = listOf(
         CreateGroupTeamMember(
-          facilitatorForename = "Archibald",
-          facilitatorSurname = "Queenie",
+          facilitator = PersonName(
+            forename = "Archibald",
+            surname = "Queenie",
+          ),
           facilitatorCode = "TM001",
           teamName = "Management Team",
           teamCode = "TEAM001",
           teamMemberType = CreateGroupTeamMemberType.TREATMENT_MANAGER,
         ),
         CreateGroupTeamMember(
-          facilitatorForename = "Chloe",
-          facilitatorSurname = "Ransom",
+          facilitator = PersonName(
+            forename = "Chloe",
+            surname = "Ransom",
+          ),
           facilitatorCode = "RF001",
           teamName = "Facilitator Team",
           teamCode = "TEAM002",
           teamMemberType = CreateGroupTeamMemberType.REGULAR_FACILITATOR,
         ),
         CreateGroupTeamMember(
-          facilitatorForename = "James",
-          facilitatorSurname = "Samhim",
+          facilitator = PersonName(
+            forename = "James",
+            surname = "Samhim",
+          ),
           facilitatorCode = "CF001",
           teamName = "Cover Team",
           teamCode = "TEAM003",

@@ -238,7 +238,10 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
         "FEMALE | GROUP_TWO_CODE;THE_FEMALE_GROUP_CODE;GROUP_SIX_CODE",
       ],
     )
-    fun `Returning the ProgrammeGroups for all effective regions including manual overrides`(sex: String, expectedCodes: String) {
+    fun `Returning the ProgrammeGroups for all effective regions including manual overrides`(
+      sex: String,
+      expectedCodes: String,
+    ) {
       // Given
       userRegionOverrideRepository.save(
         UserRegionOverrideEntity(
@@ -275,7 +278,10 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
         "FEMALE | GROUP_TWO_CODE;THE_FEMALE_GROUP_CODE",
       ],
     )
-    fun `Returning ProgrammeGroups when nDelius has no teams but manual override exists`(sex: String, expectedCodes: String) {
+    fun `Returning ProgrammeGroups when nDelius has no teams but manual override exists`(
+      sex: String,
+      expectedCodes: String,
+    ) {
       // Given
       nDeliusApiStubs.stubUserTeamsResponse("the_username", NDeliusUserTeams(emptyList()))
       userRegionOverrideRepository.save(
@@ -365,7 +371,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @ParameterizedTest
     @EnumSource(value = ProgrammeGroupSexEnum::class, names = ["MALE", "FEMALE"])
-    fun `NOT_STARTED_OR_IN_PROGRESS should return groups that have at least one referral without Programme complete status`(sex: ProgrammeGroupSexEnum) {
+    fun `NOT_STARTED_OR_IN_PROGRESS should return groups that have at least one referral without Programme complete status`(
+      sex: ProgrammeGroupSexEnum,
+    ) {
       // Given a group that has all referrals completed (should be in COMPLETE tab)
       val completedGroup = testDataGenerator.createGroup(
         ProgrammeGroupFactory()
@@ -451,7 +459,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @ParameterizedTest
     @EnumSource(value = ProgrammeGroupSexEnum::class, names = ["MALE", "FEMALE"])
-    fun `COMPLETE should include a group where every active member completed and a member was removed early without completing`(sex: ProgrammeGroupSexEnum) {
+    fun `COMPLETE should include a group where every active member completed and a member was removed early without completing`(
+      sex: ProgrammeGroupSexEnum,
+    ) {
       val group = createStartedGroup("COMPLETED_WITH_DROPOUT", sex)
 
       val completer =
@@ -464,7 +474,12 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
       testDataGenerator.allocateReferralsToGroup(listOf(dropout), group, deletedAt = LocalDateTime.now())
 
       assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).contains("COMPLETED_WITH_DROPOUT")
-      assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).doesNotContain("COMPLETED_WITH_DROPOUT")
+      assertThat(
+        groupCodesForTab(
+          GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS,
+          sex,
+        ),
+      ).doesNotContain("COMPLETED_WITH_DROPOUT")
     }
 
     @ParameterizedTest
@@ -475,7 +490,11 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
         testDataGenerator.createReferral(personForename = "Dropout", personSurname = "One", crn = "CRN_D1")
       val referralTwo =
         testDataGenerator.createReferral(personForename = "Dropout", personSurname = "Two", crn = "CRN_D2")
-      testDataGenerator.allocateReferralsToGroup(listOf(referralOne, referralTwo), group, deletedAt = LocalDateTime.now())
+      testDataGenerator.allocateReferralsToGroup(
+        listOf(referralOne, referralTwo),
+        group,
+        deletedAt = LocalDateTime.now(),
+      )
 
       assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).doesNotContain("ALL_DROPOUTS")
       assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).contains("ALL_DROPOUTS")
@@ -529,7 +548,12 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
       )
 
       assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).doesNotContain("GROUP_AWAITING_COMPLETION")
-      assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).contains("GROUP_AWAITING_COMPLETION")
+      assertThat(
+        groupCodesForTab(
+          GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS,
+          sex,
+        ),
+      ).contains("GROUP_AWAITING_COMPLETION")
     }
 
     private fun createStartedGroup(code: String, sex: ProgrammeGroupSexEnum): ProgrammeGroupEntity = testDataGenerator.createGroup(
@@ -1260,15 +1284,15 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
         "Mondays, midday to 2:30pm",
         "Thursdays, 2:30pm to 5pm",
       )
-      assertThat(result.treatmentManager.facilitatorForename).isEqualTo(treatmentManager.personForename)
-      assertThat(result.treatmentManager.facilitatorSurname).isEqualTo(treatmentManager.personSurname)
+      assertThat(result.treatmentManager.facilitator.forename).isEqualTo(treatmentManager.personForename)
+      assertThat(result.treatmentManager.facilitator.surname).isEqualTo(treatmentManager.personSurname)
       assertThat(result.treatmentManager.facilitatorCode).isEqualTo(treatmentManager.ndeliusPersonCode)
       assertThat(result.treatmentManager.teamCode).isEqualTo(treatmentManager.ndeliusTeamCode)
       assertThat(result.treatmentManager.teamName).isEqualTo(treatmentManager.ndeliusTeamName)
       assertThat(result.currentlyAllocatedNumber).isEqualTo(2)
-      assertThat(result.facilitators).anyMatch { it.facilitatorForename == "Archibald" && it.facilitatorSurname == "Quentin" && it.facilitatorCode == "1111" }
-      assertThat(result.facilitators).anyMatch { it.facilitatorForename == "Jane" && it.facilitatorSurname == "Doe" }
-      assertThat(result.coverFacilitators!!).anyMatch { it.facilitatorForename == "John" && it.facilitatorSurname == "Doe" && it.facilitatorCode == "3333" }
+      assertThat(result.facilitators).anyMatch { it.facilitator.forename == "Archibald" && it.facilitator.surname == "Quentin" && it.facilitatorCode == "1111" }
+      assertThat(result.facilitators).anyMatch { it.facilitator.forename == "Jane" && it.facilitator.surname == "Doe" }
+      assertThat(result.coverFacilitators!!).anyMatch { it.facilitator.forename == "John" && it.facilitator.surname == "Doe" && it.facilitatorCode == "3333" }
     }
   }
 }
