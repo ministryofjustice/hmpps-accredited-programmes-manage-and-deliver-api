@@ -2119,6 +2119,8 @@ class SessionServiceTest {
         .produce()
     val referralEntity =
       ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
+    val statusHistories = ReferralStatusHistoryEntityFactory().produce(referralEntity, ReferralStatusDescriptionEntityFactory().withReferralStatusType(ON_PROGRAMME).produce())
+    referralEntity.statusHistories = mutableListOf(statusHistories)
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -2152,9 +2154,12 @@ class SessionServiceTest {
       SessionAttendanceNDeliusOutcomeEntityFactory().produce()
     every { sessionRepository.save(any()) } returns sessionEntity
     every { referralStatusService.checkAndPublishProgrammeStartedEvent(any()) } returns true
-    every { referralRepository.findByIdOrNull(any()) } returns referralEntity
+    every { referralRepository.findById(any()) } returns Optional.of(referralEntity)
     every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
     every { userService.getUserByUsernameOrNull(any()) } returns user
+    every { referralStatusDescriptionRepository.findByReferralStatusType(any()) } returns ReferralStatusDescriptionEntityFactory().withReferralStatusType(
+      ON_PROGRAMME,
+    ).produce()
 
     // When
     val result = service.saveSessionAttendance(sessionId, sessionAttendance)
@@ -2271,6 +2276,8 @@ class SessionServiceTest {
         .produce()
     val referralEntity =
       ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
+    val statusHistories = ReferralStatusHistoryEntityFactory().produce(referralEntity, ReferralStatusDescriptionEntityFactory().withReferralStatusType(ON_PROGRAMME).produce())
+    referralEntity.statusHistories = mutableListOf(statusHistories)
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -2303,9 +2310,12 @@ class SessionServiceTest {
     every { sessionAttendanceOutcomeTypeRepository.findByCode(any()) } returns
       SessionAttendanceNDeliusOutcomeEntityFactory().produce()
     every { sessionRepository.save(any()) } returns sessionEntity
-    every { referralRepository.findByIdOrNull(any()) } returns referralEntity
+    every { referralRepository.findById(any()) } returns Optional.of(referralEntity)
     every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
     every { userService.getUserByUsernameOrNull(any()) } returns user
+    every { referralStatusDescriptionRepository.findByReferralStatusType(any()) } returns ReferralStatusDescriptionEntityFactory().withReferralStatusType(
+      ON_PROGRAMME,
+    ).produce()
 
     // When
     service.saveSessionAttendance(sessionId, sessionAttendance)
@@ -3734,7 +3744,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -3829,7 +3840,8 @@ class SessionServiceTest {
     val referralEntity1 =
       ReferralEntityFactory()
         .withId(referralId1)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory1))
         .produce()
     val referralStatusHistory2 =
@@ -3841,7 +3853,8 @@ class SessionServiceTest {
     val referralEntity2 =
       ReferralEntityFactory()
         .withId(referralId2)
-        .withPersonName("Jane Doe")
+        .withPersonForename("Jane")
+        .withPersonSurname("Doe")
         .withStatusHistories(mutableListOf(referralStatusHistory2))
         .produce()
 
@@ -3953,7 +3966,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -4032,7 +4046,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -4111,7 +4126,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -4195,7 +4211,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -4269,7 +4286,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .produce()
     val sessionEntity =
       SessionFactory()
