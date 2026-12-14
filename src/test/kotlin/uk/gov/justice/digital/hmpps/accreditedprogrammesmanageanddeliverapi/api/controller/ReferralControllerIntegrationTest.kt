@@ -91,8 +91,6 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
   @Autowired
   private lateinit var sessionAttendanceOutcomeTypeRepository: SessionAttendanceOutcomeTypeRepository
 
-  private val readOnlyRole = "ROLE_ACCREDITED_PROGRAMMES__MANAGE_AND_DELIVER_OCI_READ_ONLY"
-
   @BeforeEach
   fun setup() {
     testDataCleaner.cleanAllTables()
@@ -2190,7 +2188,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .method(HttpMethod.GET)
         .uri("/crn/${savedReferral.crn}/status-history")
         .accept(MediaType.APPLICATION_JSON)
-        .headers(setAuthorisation(roles = listOf(readOnlyRole)))
+        .headers(setAuthorisation())
         .exchange()
         .expectStatus().isOk
         .expectBodyList(ReferralWithStatusHistory::class.java)
@@ -2238,7 +2236,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .method(HttpMethod.GET)
         .uri("/crn/$crn/status-history")
         .accept(MediaType.APPLICATION_JSON)
-        .headers(setAuthorisation(roles = listOf(readOnlyRole)))
+        .headers(setAuthorisation())
         .exchange()
         .expectStatus().isOk
         .expectBodyList(ReferralWithStatusHistory::class.java)
@@ -2261,7 +2259,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         .method(HttpMethod.GET)
         .uri("/crn/$nonExistentCrn/status-history")
         .accept(MediaType.APPLICATION_JSON)
-        .headers(setAuthorisation(roles = listOf(readOnlyRole)))
+        .headers(setAuthorisation())
         .exchange()
         .expectStatus().isNotFound
     }
