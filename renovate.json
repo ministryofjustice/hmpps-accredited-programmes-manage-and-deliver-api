@@ -15,6 +15,11 @@
         "**/.github/workflows/**/*.ya?ml",
         "**/.github/actions/**/*.ya?ml"
         ]
+    },
+    {
+      "description": "mockk 1.14.13 breaks stubbing findByIdOrNull (https://github.com/mockk/mockk/issues/1667) - fixed in the next release",
+      "matchPackageNames": ["io.mockk:mockk"],
+      "allowedVersions": "!/^1\\.14\\.13$/"
     }
   ]
 }

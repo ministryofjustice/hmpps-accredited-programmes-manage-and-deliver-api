@@ -68,7 +68,8 @@ class EntityFactoriesTest {
     val referral = ReferralEntityFactory().produce()
 
     assertThat(referral.id).isNull()
-    assertThat(referral.personName).isNotNull()
+    assertThat(referral.personForename).isNotNull()
+    assertThat(referral.personSurname).isNotNull()
     assertThat(referral.crn).isNotNull()
     assertThat(referral.createdAt).isNotNull()
     assertThat(referral.statusHistories).isEmpty()
@@ -77,20 +78,23 @@ class EntityFactoriesTest {
   @Test
   fun `ReferralEntityFactory should create entity with custom values`() {
     val id = UUID.randomUUID()
-    val personName = "Custom Person"
+    val personForename = "Custom"
+    val personSurname = "Person"
     val crn = "CUSTOM123"
     val createdAt = LocalDateTime.of(2023, 1, 1, 12, 0)
 
     val referral = ReferralEntityFactory()
       .withId(id)
-      .withPersonName(personName)
+      .withPersonForename(personForename)
+      .withPersonSurname(personSurname)
       .withCrn(crn)
       .withCreatedAt(createdAt)
       .withStatusHistories(mutableListOf())
       .produce()
 
     assertThat(referral.id).isEqualTo(id)
-    assertThat(referral.personName).isEqualTo(personName)
+    assertThat(referral.personForename).isEqualTo(personForename)
+    assertThat(referral.personSurname).isEqualTo(personSurname)
     assertThat(referral.crn).isEqualTo(crn)
     assertThat(referral.createdAt).isEqualTo(createdAt)
     assertThat(referral.statusHistories).hasSize(0)
@@ -487,5 +491,47 @@ class EntityFactoriesTest {
     assertThat(sessionNotesHistory.createdBy).isEqualTo(createdBy)
     assertThat(sessionNotesHistory.createdAt).isEqualTo(createdAt)
     assertThat(sessionNotesHistory.createdByFullName).isEqualTo(createdByFullName)
+  }
+
+  @Test
+  fun `FacilitatorEntityFactory should create entity with default values`() {
+    val facilitator = FacilitatorEntityFactory().produce()
+
+    assertThat(facilitator.id).isNull()
+    assertThat(facilitator.personForename).isNotNull()
+    assertThat(facilitator.personMiddleNames).isNull()
+    assertThat(facilitator.personSurname).isNotNull()
+    assertThat(facilitator.ndeliusPersonCode).isNotNull()
+    assertThat(facilitator.ndeliusTeamCode).isNotNull()
+    assertThat(facilitator.ndeliusTeamName).isNotNull()
+  }
+
+  @Test
+  fun `FacilitatorEntityFactory should create entity with custom values`() {
+    val id = UUID.randomUUID()
+    val personForename = "Jane"
+    val personMiddleNames = "Ann"
+    val personSurname = "Doe"
+    val ndeliusPersonCode = "CODE123"
+    val ndeliusTeamCode = "TEAM123"
+    val ndeliusTeamName = "Team Name"
+
+    val facilitator = FacilitatorEntityFactory()
+      .withId(id)
+      .withPersonForename(personForename)
+      .withPersonMiddleNames(personMiddleNames)
+      .withPersonSurname(personSurname)
+      .withNdeliusPersonCode(ndeliusPersonCode)
+      .withNdeliusTeamCode(ndeliusTeamCode)
+      .withNdeliusTeamName(ndeliusTeamName)
+      .produce()
+
+    assertThat(facilitator.id).isEqualTo(id)
+    assertThat(facilitator.personForename).isEqualTo(personForename)
+    assertThat(facilitator.personMiddleNames).isEqualTo(personMiddleNames)
+    assertThat(facilitator.personSurname).isEqualTo(personSurname)
+    assertThat(facilitator.ndeliusPersonCode).isEqualTo(ndeliusPersonCode)
+    assertThat(facilitator.ndeliusTeamCode).isEqualTo(ndeliusTeamCode)
+    assertThat(facilitator.ndeliusTeamName).isEqualTo(ndeliusTeamName)
   }
 }

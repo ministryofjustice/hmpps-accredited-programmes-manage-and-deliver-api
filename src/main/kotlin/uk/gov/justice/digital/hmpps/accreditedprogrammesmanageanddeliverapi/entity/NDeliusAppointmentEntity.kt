@@ -21,7 +21,7 @@ class NDeliusAppointmentEntity(
   var id: UUID? = null,
 
   @NotNull
-  @Column("ndelius_appointment_id")
+  @Column(name = "ndelius_appointment_id")
   var ndeliusAppointmentId: UUID,
 
   @NotNull

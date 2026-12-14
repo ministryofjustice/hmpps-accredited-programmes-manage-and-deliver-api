@@ -33,11 +33,11 @@ data class EditGroupCohort(
     description = "List of radio button options for cohort selection",
   )
   @get:JsonProperty("radios", required = true)
-  val radios: List<RadioOptions>,
+  val radios: List<GroupCohortRadioOption>,
 ) {
 
   @Schema(description = "A single radio button option")
-  data class RadioOptions(
+  data class GroupCohortRadioOption(
     @Schema(
       example = "Cohort A",
       required = true,
@@ -47,6 +47,7 @@ data class EditGroupCohort(
     val text: String,
 
     @Schema(
+      required = true,
       enumAsRef = true,
       description = "Cohort for the Programme Group.",
       implementation = ProgrammeGroupCohort::class,

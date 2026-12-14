@@ -5,6 +5,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -93,9 +94,9 @@ class SessionServiceTest {
   private val regionService = mockk<RegionService>()
   private val userAccessService = mockk<UserAccessService>()
   private val nDeliusAppointmentRepository = mockk<NDeliusAppointmentRepository>()
-  private val programmeGroupRepository = mockk<ProgrammeGroupRepository>()
   private val referralStatusDescriptionRepository = mockk<ReferralStatusDescriptionRepository>()
   private val referralService = mockk<ReferralService>()
+  private val programmeGroupRepository = mockk<ProgrammeGroupRepository>()
   private lateinit var service: SessionService
   private lateinit var sessionAttendanceTypeEntities: List<SessionAttendanceNDeliusOutcomeEntity>
 
@@ -119,9 +120,9 @@ class SessionServiceTest {
         fixedClock,
         userAccessService = userAccessService,
         nDeliusAppointmentRepository,
-        programmeGroupRepository,
         referralService = referralService,
         referralStatusDescriptionRepository = referralStatusDescriptionRepository,
+        programmeGroupRepository,
       )
 
     sessionAttendanceTypeEntities =
@@ -158,7 +159,7 @@ class SessionServiceTest {
         .withName("Post-programme review")
         .withModule(module)
         .produce()
-    val referralEntity = ReferralEntityFactory().withPersonName("John Smith").produce()
+    val referralEntity = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withModuleSessionTemplate(moduleSessionTemplateEntity)
@@ -205,7 +206,7 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started one-to-one")
         .produce()
-    val referralEntity = ReferralEntityFactory().withPersonName("John Smith").produce()
+    val referralEntity = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -251,7 +252,7 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withPersonName("John Smith").produce()
+    val referralEntity = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -301,7 +302,8 @@ class SessionServiceTest {
       .produce()
     session.sessionFacilitators.add(SessionFacilitatorEntity(facilitator, session, REGULAR_FACILITATOR))
 
-    val referral = ReferralEntityFactory().withId(referralId).withPersonName("John Doe").produce()
+    val referral =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Doe").produce()
 
     every { sessionRepository.findById(sessionId) } returns Optional.of(session)
     every { referralRepository.findById(referralId) } returns Optional.of(referral)
@@ -343,8 +345,10 @@ class SessionServiceTest {
         .withProgrammeGroup(programmeGroup)
         .withModuleSessionTemplate(moduleSessionTemplate)
         .produce()
-    val referral1 = ReferralEntityFactory().withId(referralId1).withPersonName("John Doe").produce()
-    val referral2 = ReferralEntityFactory().withId(referralId2).withPersonName("Jane Smith").produce()
+    val referral1 =
+      ReferralEntityFactory().withId(referralId1).withPersonForename("John").withPersonSurname("Doe").produce()
+    val referral2 =
+      ReferralEntityFactory().withId(referralId2).withPersonForename("Jane").withPersonSurname("Smith").produce()
 
     every { sessionRepository.findById(sessionId) } returns Optional.of(session)
     every { referralRepository.findById(referralId1) } returns Optional.of(referral1)
@@ -386,7 +390,8 @@ class SessionServiceTest {
         .withStartsAt(LocalDateTime.now(fixedClock).plusDays(1))
         .withEndsAt(LocalDateTime.now(fixedClock).plusDays(1).plusHours(1))
         .produce()
-    val referral1 = ReferralEntityFactory().withId(referralId1).withPersonName("John Doe").produce()
+    val referral1 =
+      ReferralEntityFactory().withId(referralId1).withPersonForename("John").withPersonSurname("Doe").produce()
     session.attendees.add(AttendeeEntity(referral = referral1, session = session))
 
     val nDeliusAppointmentId = UUID.randomUUID()
@@ -438,8 +443,10 @@ class SessionServiceTest {
       .withStartsAt(LocalDateTime.now(fixedClock).plusDays(1))
       .withEndsAt(LocalDateTime.now(fixedClock).plusDays(1).plusHours(1))
       .produce()
-    val referral1 = ReferralEntityFactory().withId(referralId1).withPersonName("John Doe").produce()
-    val referral2 = ReferralEntityFactory().withId(referralId2).withPersonName("Jane Smith").produce()
+    val referral1 =
+      ReferralEntityFactory().withId(referralId1).withPersonForename("John").withPersonSurname("Doe").produce()
+    val referral2 =
+      ReferralEntityFactory().withId(referralId2).withPersonForename("Jane").withPersonSurname("Smith").produce()
     session.attendees.add(AttendeeEntity(referral = referral1, session = session))
     session.sessionFacilitators.add(SessionFacilitatorEntity(facilitator, session, REGULAR_FACILITATOR))
 
@@ -498,7 +505,8 @@ class SessionServiceTest {
         .withProgrammeGroup(programmeGroup)
         .withModuleSessionTemplate(moduleSessionTemplate)
         .produce()
-    val referral = ReferralEntityFactory().withId(referralId).withPersonName("John Doe").produce()
+    val referral =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Doe").produce()
     session.attendees.add(AttendeeEntity(referral = referral, session = session))
     session.ndeliusAppointments.add(
       NDeliusAppointmentEntity(
@@ -708,7 +716,8 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -819,8 +828,10 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
-    val referralEntity2 = ReferralEntityFactory().withId(referralId2).withPersonName("Joe Blob").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
+    val referralEntity2 =
+      ReferralEntityFactory().withId(referralId2).withPersonForename("Joe").withPersonSurname("Blob").produce()
     val sessionEntity =
       SessionFactory()
         .withId(sessionId)
@@ -893,7 +904,7 @@ class SessionServiceTest {
     every { nDeliusAppointmentRepository.findByNdeliusAppointmentId(sessionEntity.ndeliusAppointments.last().id!!) } returns listOf(
       sessionEntity.ndeliusAppointments.last(),
     )
-    every { scheduleService.createNDeliusAppointments(any(), any()) } just Runs
+    every { scheduleService.recreateMissingNDeliusAppointments(any(), any()) } just Runs
 
     // First call fails, second call succeeds
     every { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) } returns
@@ -914,7 +925,7 @@ class SessionServiceTest {
     // Then
     assertThat(result.responseMessage).isEqualTo("Attendance saved for session $sessionId")
     verify(exactly = 2) { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) }
-    verify(exactly = 1) { scheduleService.createNDeliusAppointments(any(), any()) }
+    verify(exactly = 1) { scheduleService.recreateMissingNDeliusAppointments(any(), any()) }
   }
 
   @Test
@@ -937,7 +948,8 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -986,7 +998,7 @@ class SessionServiceTest {
     every { userService.getUserByUsernameOrNull(any()) } returns UserFactory().produce()
 
     every { nDeliusAppointmentRepository.findByNdeliusAppointmentId(any()) } returns listOf(sessionEntity.ndeliusAppointments.first())
-    every { scheduleService.createNDeliusAppointments(any(), any()) } just Runs
+    every { scheduleService.recreateMissingNDeliusAppointments(any(), any()) } just Runs
 
     // First call fails, second call succeeds
     every { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) } returns
@@ -1007,7 +1019,7 @@ class SessionServiceTest {
     // Then
     assertThat(result.responseMessage).isEqualTo("Attendance saved for session $sessionId")
     verify(exactly = 1) { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) }
-    verify(exactly = 1) { scheduleService.createNDeliusAppointments(any(), any()) }
+    verify(exactly = 1) { scheduleService.recreateMissingNDeliusAppointments(any(), any()) }
   }
 
   @Test
@@ -1030,7 +1042,8 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -1080,7 +1093,7 @@ class SessionServiceTest {
 
     every { nDeliusAppointmentRepository.findByNdeliusAppointmentId(any()) } returns listOf(sessionEntity.ndeliusAppointments.first())
     every {
-      scheduleService.createNDeliusAppointments(
+      scheduleService.recreateMissingNDeliusAppointments(
         any(),
         any(),
       )
@@ -1105,7 +1118,7 @@ class SessionServiceTest {
     }
 
     verify(exactly = 1) { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) }
-    verify(exactly = 1) { scheduleService.createNDeliusAppointments(any(), any()) }
+    verify(exactly = 1) { scheduleService.recreateMissingNDeliusAppointments(any(), any()) }
   }
 
   @Test
@@ -1129,7 +1142,8 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val ndeliusAppointmentId = UUID.randomUUID()
     val sessionEntity =
       SessionFactory()
@@ -1238,7 +1252,8 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -1344,7 +1359,8 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -1416,7 +1432,7 @@ class SessionServiceTest {
         .withName("Getting started")
         .produce()
     val attendeeReferralEntity =
-      ReferralEntityFactory().withId(attendeeReferralId).withPersonName("John Smith").produce()
+      ReferralEntityFactory().withId(attendeeReferralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -1467,7 +1483,8 @@ class SessionServiceTest {
         .withModule(ModuleEntityFactory().withName("Module 1").produce())
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -1542,7 +1559,8 @@ class SessionServiceTest {
         .withModule(module)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -1585,7 +1603,8 @@ class SessionServiceTest {
         .withModule(module)
         .produce()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionId = UUID.randomUUID()
     val sessionEntity =
       SessionFactory()
@@ -1630,7 +1649,8 @@ class SessionServiceTest {
     assertThat(result.people).hasSize(1)
     assertThat(result.people[0].referralId).isEqualTo(referralId)
     assertThat(result.people[0].crn).isEqualTo(referralEntity.crn)
-    assertThat(result.people[0].name).isEqualTo(referralEntity.personName)
+    assertThat(result.people[0].name.forename).isEqualTo(referralEntity.personForename)
+    assertThat(result.people[0].name.surname).isEqualTo(referralEntity.personSurname)
     assertThat(result.people[0].attendance!!.text).isEqualTo("Attended")
     assertThat(result.people[0].options).hasSize(3)
     assertThat(result.people[0].options!!.map { it.value })
@@ -1655,7 +1675,8 @@ class SessionServiceTest {
         .withModule(module)
         .produce()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionId = UUID.randomUUID()
     val sessionEntity =
       SessionFactory()
@@ -1720,7 +1741,8 @@ class SessionServiceTest {
         .withModule(module)
         .produce()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionId = UUID.randomUUID()
     val sessionEntity =
       SessionFactory()
@@ -1784,7 +1806,8 @@ class SessionServiceTest {
         .withModule(module)
         .produce()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionId = UUID.randomUUID()
     val sessionEntity =
       SessionFactory()
@@ -1860,7 +1883,8 @@ class SessionServiceTest {
         .withModule(postProgrammeModule)
         .withName("Post-programme review")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -1936,7 +1960,8 @@ class SessionServiceTest {
         .withModule(regularModule)
         .withName("Getting started")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -2010,7 +2035,8 @@ class SessionServiceTest {
         .withModule(postProgrammeModule)
         .withName("Post-programme review")
         .produce()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -2072,6 +2098,289 @@ class SessionServiceTest {
   }
 
   @Test
+  fun `should check and publish programme started event when saving attendance on pre-group one-to-one session`() {
+    // Given
+    val sessionId = UUID.randomUUID()
+    val referralId = UUID.randomUUID()
+    val sessionAttendee = SessionAttendeeFactory().withReferralId(referralId).produce()
+    val sessionAttendance = SessionAttendanceFactory().withAttendees(listOf(sessionAttendee)).produce()
+    val facilitator = FacilitatorEntityFactory().produce()
+    val programmeGroupEntity =
+      ProgrammeGroupFactory()
+        .withId(UUID.randomUUID())
+        .withTreatmentManager(facilitator)
+        .produce()
+    val preGroupModule = ModuleEntityFactory().withName("Pre-group one-to-ones").produce()
+    val moduleSessionTemplateEntity =
+      ModuleSessionTemplateEntityFactory()
+        .withSessionType(ONE_TO_ONE)
+        .withModule(preGroupModule)
+        .withName("Pre-group one-to-one")
+        .produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
+    val statusHistories = ReferralStatusHistoryEntityFactory().produce(referralEntity, ReferralStatusDescriptionEntityFactory().withReferralStatusType(ON_PROGRAMME).produce())
+    referralEntity.statusHistories = mutableListOf(statusHistories)
+    val sessionEntity =
+      SessionFactory()
+        .withAttendees(
+          mutableListOf(
+            AttendeeFactory()
+              .withReferral(referralEntity)
+              .withSession(
+                SessionFactory()
+                  .withProgrammeGroup(programmeGroupEntity)
+                  .withModuleSessionTemplate(moduleSessionTemplateEntity)
+                  .produce(),
+              ).produce(),
+          ),
+        ).withIsPlaceholder(false)
+        .withProgrammeGroup(programmeGroupEntity)
+        .withModuleSessionTemplate(moduleSessionTemplateEntity)
+        .produce()
+
+    sessionEntity.sessionFacilitators.add(
+      SessionFacilitatorEntity(facilitator, sessionEntity, REGULAR_FACILITATOR),
+    )
+
+    val programmeGroupMembershipEntity = ProgrammeGroupMembershipFactory().produce()
+    val user = UserFactory().produce()
+
+    every { sessionRepository.findById(any()) } returns Optional.of(sessionEntity)
+    every {
+      programmeGroupMembershipRepository.findByReferralAndGroupIdsIncludingDeleted(any(), any())
+    } returns programmeGroupMembershipEntity
+    every { sessionAttendanceOutcomeTypeRepository.findByCode(any()) } returns
+      SessionAttendanceNDeliusOutcomeEntityFactory().produce()
+    every { sessionRepository.save(any()) } returns sessionEntity
+    every { referralStatusService.checkAndPublishProgrammeStartedEvent(any()) } returns true
+    every { referralRepository.findById(any()) } returns Optional.of(referralEntity)
+    every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
+    every { userService.getUserByUsernameOrNull(any()) } returns user
+    every { referralStatusDescriptionRepository.findByReferralStatusType(any()) } returns ReferralStatusDescriptionEntityFactory().withReferralStatusType(
+      ON_PROGRAMME,
+    ).produce()
+
+    // When
+    val result = service.saveSessionAttendance(sessionId, sessionAttendance)
+
+    // Then
+    assertThat(result.responseMessage).isEqualTo("Attendance saved for session $sessionId")
+    verify { referralStatusService.checkAndPublishProgrammeStartedEvent(referralId) }
+    verify {
+      telemetryService.logToAppInsights(
+        referralEntity = any(ReferralEntity::class),
+        eventName = "Session.create-attendance.success",
+        activityType = "RECORD_ATTENDANCE",
+        toReferralStatusId = null,
+        appliedBy = null,
+      )
+    }
+    verify { userService.getUserByUsernameOrNull(any()) }
+  }
+
+  @Test
+  fun `should not check programme started event when saving attendance on non pre-group one-to-one session`() {
+    // Given
+    val sessionId = UUID.randomUUID()
+    val referralId = UUID.randomUUID()
+    val sessionAttendee = SessionAttendeeFactory().withReferralId(referralId).produce()
+    val sessionAttendance = SessionAttendanceFactory().withAttendees(listOf(sessionAttendee)).produce()
+    val facilitator = FacilitatorEntityFactory().produce()
+    val programmeGroupEntity =
+      ProgrammeGroupFactory()
+        .withId(UUID.randomUUID())
+        .withTreatmentManager(facilitator)
+        .produce()
+    val regularModule = ModuleEntityFactory().withName("Module 1").produce()
+    val moduleSessionTemplateEntity =
+      ModuleSessionTemplateEntityFactory()
+        .withSessionType(GROUP)
+        .withModule(regularModule)
+        .withName("Getting started")
+        .produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
+    val sessionEntity =
+      SessionFactory()
+        .withAttendees(
+          mutableListOf(
+            AttendeeFactory()
+              .withReferral(referralEntity)
+              .withSession(
+                SessionFactory()
+                  .withProgrammeGroup(programmeGroupEntity)
+                  .withModuleSessionTemplate(moduleSessionTemplateEntity)
+                  .produce(),
+              ).produce(),
+          ),
+        ).withIsPlaceholder(false)
+        .withProgrammeGroup(programmeGroupEntity)
+        .withModuleSessionTemplate(moduleSessionTemplateEntity)
+        .produce()
+
+    sessionEntity.sessionFacilitators.add(
+      SessionFacilitatorEntity(facilitator, sessionEntity, REGULAR_FACILITATOR),
+    )
+
+    val programmeGroupMembershipEntity = ProgrammeGroupMembershipFactory().produce()
+    val user = UserFactory().produce()
+
+    every { sessionRepository.findById(any()) } returns Optional.of(sessionEntity)
+    every {
+      programmeGroupMembershipRepository.findByReferralAndGroupIdsIncludingDeleted(any(), any())
+    } returns programmeGroupMembershipEntity
+    every { sessionAttendanceOutcomeTypeRepository.findByCode(any()) } returns
+      SessionAttendanceNDeliusOutcomeEntityFactory().produce()
+    every { sessionRepository.save(any()) } returns sessionEntity
+    every { referralRepository.findByIdOrNull(any()) } returns referralEntity
+    every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
+    every { userService.getUserByUsernameOrNull(any()) } returns user
+
+    // When
+    service.saveSessionAttendance(sessionId, sessionAttendance)
+
+    // Then
+    verify(exactly = 0) { referralStatusService.checkAndPublishProgrammeStartedEvent(any()) }
+    verify {
+      telemetryService.logToAppInsights(
+        referralEntity = any(ReferralEntity::class),
+        eventName = "Session.create-attendance.success",
+        activityType = "RECORD_ATTENDANCE",
+        toReferralStatusId = null,
+        appliedBy = null,
+      )
+    }
+    verify { userService.getUserByUsernameOrNull(any()) }
+  }
+
+  @Test
+  fun `should not check programme started event when saving attendance on placeholder pre-group one-to-one session`() {
+    // Given
+    val sessionId = UUID.randomUUID()
+    val referralId = UUID.randomUUID()
+    val sessionAttendee = SessionAttendeeFactory().withReferralId(referralId).produce()
+    val sessionAttendance = SessionAttendanceFactory().withAttendees(listOf(sessionAttendee)).produce()
+    val facilitator = FacilitatorEntityFactory().produce()
+    val programmeGroupEntity =
+      ProgrammeGroupFactory()
+        .withId(UUID.randomUUID())
+        .withTreatmentManager(facilitator)
+        .produce()
+    val preGroupModule = ModuleEntityFactory().withName("Pre-group one-to-ones").produce()
+    val moduleSessionTemplateEntity =
+      ModuleSessionTemplateEntityFactory()
+        .withSessionType(ONE_TO_ONE)
+        .withModule(preGroupModule)
+        .withName("Pre-group one-to-one")
+        .produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
+    val statusHistories = ReferralStatusHistoryEntityFactory().produce(referralEntity, ReferralStatusDescriptionEntityFactory().withReferralStatusType(ON_PROGRAMME).produce())
+    referralEntity.statusHistories = mutableListOf(statusHistories)
+    val sessionEntity =
+      SessionFactory()
+        .withAttendees(
+          mutableListOf(
+            AttendeeFactory()
+              .withReferral(referralEntity)
+              .withSession(
+                SessionFactory()
+                  .withProgrammeGroup(programmeGroupEntity)
+                  .withModuleSessionTemplate(moduleSessionTemplateEntity)
+                  .produce(),
+              ).produce(),
+          ),
+        ).withIsPlaceholder(true)
+        .withProgrammeGroup(programmeGroupEntity)
+        .withModuleSessionTemplate(moduleSessionTemplateEntity)
+        .produce()
+
+    sessionEntity.sessionFacilitators.add(
+      SessionFacilitatorEntity(facilitator, sessionEntity, REGULAR_FACILITATOR),
+    )
+
+    val programmeGroupMembershipEntity = ProgrammeGroupMembershipFactory().produce()
+    val user = UserFactory().produce()
+
+    every { sessionRepository.findById(any()) } returns Optional.of(sessionEntity)
+    every {
+      programmeGroupMembershipRepository.findByReferralAndGroupIdsIncludingDeleted(any(), any())
+    } returns programmeGroupMembershipEntity
+    every { sessionAttendanceOutcomeTypeRepository.findByCode(any()) } returns
+      SessionAttendanceNDeliusOutcomeEntityFactory().produce()
+    every { sessionRepository.save(any()) } returns sessionEntity
+    every { referralRepository.findById(any()) } returns Optional.of(referralEntity)
+    every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
+    every { userService.getUserByUsernameOrNull(any()) } returns user
+    every { referralStatusDescriptionRepository.findByReferralStatusType(any()) } returns ReferralStatusDescriptionEntityFactory().withReferralStatusType(
+      ON_PROGRAMME,
+    ).produce()
+
+    // When
+    service.saveSessionAttendance(sessionId, sessionAttendance)
+
+    // Then
+    verify(exactly = 0) { referralStatusService.checkAndPublishProgrammeStartedEvent(any()) }
+    verify(exactly = 0) {
+      telemetryService.logToAppInsights(
+        eventName = any(),
+        integrationActionType = any(),
+        outcome = any(),
+      )
+    }
+    verify {
+      telemetryService.logToAppInsights(
+        referralEntity = any(ReferralEntity::class),
+        eventName = "Session.create-attendance.success",
+        activityType = RECORD_ATTENDANCE.name,
+        toReferralStatusId = null,
+        appliedBy = null,
+      )
+    }
+    verify { userService.getUserByUsernameOrNull(any()) }
+  }
+
+  @Test
+  fun `should not fail attendance save when programme started event check throws after nDelius update`() {
+    // Given
+    val sessionId = UUID.randomUUID()
+    val referralId = UUID.randomUUID()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
+    val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Pre-group one-to-ones")
+
+    val sessionAttendance =
+      SessionAttendanceFactory()
+        .withAttendees(listOf(SessionAttendeeFactory().withReferralId(referralId).produce()))
+        .produce()
+
+    val programmeGroupMembershipEntity = ProgrammeGroupMembershipFactory().withReferral(referralEntity).produce()
+    val user = UserFactory().produce()
+
+    every { sessionRepository.findById(any()) } returns Optional.of(sessionEntity)
+    every {
+      programmeGroupMembershipRepository.findByReferralAndGroupIdsIncludingDeleted(any(), any())
+    } returns programmeGroupMembershipEntity
+    every { sessionAttendanceOutcomeTypeRepository.findByCode(any()) } returns
+      SessionAttendanceNDeliusOutcomeEntityFactory().produce()
+    every { sessionRepository.save(any()) } returns sessionEntity
+    every { referralStatusService.checkAndPublishProgrammeStartedEvent(any()) } throws RuntimeException("event failure")
+    every { referralRepository.findByIdOrNull(any()) } returns referralEntity
+    every { programmeGroupMembershipRepository.findCurrentGroupByReferralId(any()) } returns programmeGroupMembershipEntity
+    every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
+    every { userService.getUserByUsernameOrNull(any()) } returns user
+
+    // When
+    val result = service.saveSessionAttendance(sessionId, sessionAttendance)
+
+    // Then
+    assertThat(result.responseMessage).isEqualTo("Attendance saved for session $sessionId")
+    verify { referralStatusService.checkAndPublishProgrammeStartedEvent(referralId) }
+    verify { userService.getUserByUsernameOrNull(any()) }
+  }
+
+  @Test
   fun `should check completion event for each attendee when saving attendance on post-programme review session`() {
     // Given
     val sessionId = UUID.randomUUID()
@@ -2094,8 +2403,10 @@ class SessionServiceTest {
         .withModule(postProgrammeModule)
         .withName("Post-programme review")
         .produce()
-    val referralEntity1 = ReferralEntityFactory().withId(referralId1).withPersonName("John Smith").produce()
-    val referralEntity2 = ReferralEntityFactory().withId(referralId2).withPersonName("Jane Doe").produce()
+    val referralEntity1 =
+      ReferralEntityFactory().withId(referralId1).withPersonForename("John").withPersonSurname("Smith").produce()
+    val referralEntity2 =
+      ReferralEntityFactory().withId(referralId2).withPersonForename("Jane").withPersonSurname("Doe").produce()
     val sessionEntity =
       SessionFactory()
         .withAttendees(
@@ -2173,7 +2484,8 @@ class SessionServiceTest {
     // Given
     val sessionId = UUID.randomUUID()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity))
     recordAttendanceOnSession(sessionEntity, referralEntity, ATTC, notes = "Some session notes")
 
@@ -2206,7 +2518,8 @@ class SessionServiceTest {
     // Given
     val sessionId = UUID.randomUUID()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity))
     recordAttendanceOnSession(sessionEntity, referralEntity, ATTC, notes = "Old session notes")
 
@@ -2276,7 +2589,8 @@ class SessionServiceTest {
   fun `should not save or update ndelius when outcome is unchanged and no notes were ever recorded`() {
     val sessionId = UUID.randomUUID()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity))
     recordAttendanceOnSession(sessionEntity, referralEntity, ATTC) // no notes
 
@@ -2301,8 +2615,10 @@ class SessionServiceTest {
     val sessionId = UUID.randomUUID()
     val referralId1 = UUID.randomUUID()
     val referralId2 = UUID.randomUUID()
-    val referralEntity1 = ReferralEntityFactory().withId(referralId1).withPersonName("John Smith").produce()
-    val referralEntity2 = ReferralEntityFactory().withId(referralId2).withPersonName("Jane Doe").produce()
+    val referralEntity1 =
+      ReferralEntityFactory().withId(referralId1).withPersonForename("John").withPersonSurname("Smith").produce()
+    val referralEntity2 =
+      ReferralEntityFactory().withId(referralId2).withPersonForename("Jane").withPersonSurname("Doe").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity1, referralEntity2))
     recordAttendanceOnSession(sessionEntity, referralEntity1, ATTC, notes = "Some session notes")
 
@@ -2377,7 +2693,8 @@ class SessionServiceTest {
     // Given
     val sessionId = UUID.randomUUID()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Post-programme reviews")
 
     val sessionAttendance =
@@ -2414,7 +2731,8 @@ class SessionServiceTest {
   fun `should successfully update NDelius appointments for multiple sessions`() {
     // Given
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Post-programme reviews")
     val nDeliusAppointmentId = UUID.randomUUID()
     sessionEntity.ndeliusAppointments.add(
@@ -2455,7 +2773,8 @@ class SessionServiceTest {
   fun `should fail to update NDelius appointments for multiple sessions`() {
     // Given
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Post-programme reviews")
     val nDeliusAppointmentId = UUID.randomUUID()
     sessionEntity.ndeliusAppointments.add(
@@ -2505,8 +2824,8 @@ class SessionServiceTest {
   @Test
   fun `should recreate missing NDelius appointments when updating multiple sessions`() {
     // Given
-    val missingReferral = ReferralEntityFactory().withPersonName("John Smith").produce()
-    val remainingReferral = ReferralEntityFactory().withPersonName("Jane Doe").produce()
+    val missingReferral = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
+    val remainingReferral = ReferralEntityFactory().withPersonForename("Jane").withPersonSurname("Doe").produce()
     val missingSession = sessionWithAttendees(listOf(missingReferral), moduleName = "Module 1")
     val remainingSession = sessionWithAttendees(listOf(remainingReferral), moduleName = "Module 2")
     val missingAppointmentId = UUID.randomUUID()
@@ -2528,7 +2847,7 @@ class SessionServiceTest {
 
     every { nDeliusAppointmentRepository.findByNdeliusAppointmentId(missingAppointmentId) } returns
       listOf(missingAppointment)
-    every { scheduleService.createNDeliusAppointments(any(), any()) } just Runs
+    every { scheduleService.recreateMissingNDeliusAppointments(any(), any()) } just Runs
     every { telemetryService.logToAppInsights(any(), any(), any()) } returns Unit
     every { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) } returns
       ClientResult.Failure.StatusCode(
@@ -2546,7 +2865,7 @@ class SessionServiceTest {
       nDeliusAppointmentRepository.findByNdeliusAppointmentId(missingAppointmentId)
     }
     verify {
-      scheduleService.createNDeliusAppointments(
+      scheduleService.recreateMissingNDeliusAppointments(
         match { appointments -> appointments.single().ndeliusAppointmentId == missingAppointmentId },
         match { requests -> requests.single().reference == missingAppointmentId },
       )
@@ -2559,13 +2878,67 @@ class SessionServiceTest {
         },
       )
     }
+    verifyOrder {
+      nDeliusIntegrationApiClient.updateAppointmentsInDelius(
+        match { request -> request.appointments.map { it.reference } == listOf(remainingAppointmentId) },
+      )
+      scheduleService.recreateMissingNDeliusAppointments(any(), any())
+    }
+  }
+
+  @Test
+  fun `should not recreate missing NDelius appointments when updating the remaining appointments fails`() {
+    // Given
+    val missingReferral = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
+    val remainingReferral = ReferralEntityFactory().withPersonForename("Jane").withPersonSurname("Doe").produce()
+    val missingSession = sessionWithAttendees(listOf(missingReferral), moduleName = "Module 1")
+    val remainingSession = sessionWithAttendees(listOf(remainingReferral), moduleName = "Module 2")
+    val missingAppointmentId = UUID.randomUUID()
+    val missingAppointment =
+      NDeliusAppointmentEntityFactory()
+        .withNdeliusAppointmentId(missingAppointmentId)
+        .withSession(missingSession)
+        .withReferral(missingReferral)
+        .produce()
+    missingSession.ndeliusAppointments.add(missingAppointment)
+    remainingSession.ndeliusAppointments.add(
+      NDeliusAppointmentEntityFactory()
+        .withSession(remainingSession)
+        .withReferral(remainingReferral)
+        .produce(),
+    )
+
+    every { nDeliusAppointmentRepository.findByNdeliusAppointmentId(missingAppointmentId) } returns
+      listOf(missingAppointment)
+    every { telemetryService.logToAppInsights(any(), any(), any()) } returns Unit
+    every { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) } returns
+      ClientResult.Failure.StatusCode(
+        method = HttpMethod.PUT,
+        path = "/appointments",
+        status = HttpStatus.BAD_REQUEST,
+        body = """{"message":"Could not find appointments with references: [$missingAppointmentId]"}""",
+      ) andThen ClientResult.Failure.StatusCode(
+        method = HttpMethod.PUT,
+        path = "/appointments",
+        status = HttpStatus.BAD_REQUEST,
+        body = """{"message":"Only permissible absences can be recorded for a future attendance"}""",
+      )
+
+    // When
+    assertThrows<AppointmentUpdateException> {
+      service.updateNDeliusAppointmentsForSessions(listOf(missingSession, remainingSession))
+    }
+
+    // Then
+    verify(exactly = 2) { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) }
+    verify(exactly = 0) { scheduleService.recreateMissingNDeliusAppointments(any(), any()) }
   }
 
   @Test
   fun `should fail when NDelius returns an unrelated bad request while updating multiple sessions`() {
     // Given
-    val firstReferral = ReferralEntityFactory().withPersonName("John Smith").produce()
-    val secondReferral = ReferralEntityFactory().withPersonName("Jane Doe").produce()
+    val firstReferral = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
+    val secondReferral = ReferralEntityFactory().withPersonForename("Jane").withPersonSurname("Doe").produce()
     val firstSession = sessionWithAttendees(listOf(firstReferral), moduleName = "Module 1")
     val secondSession = sessionWithAttendees(listOf(secondReferral), moduleName = "Module 2")
     val firstAppointmentId = UUID.randomUUID()
@@ -2612,7 +2985,7 @@ class SessionServiceTest {
       )
     }
     verify(exactly = 0) { nDeliusAppointmentRepository.findByNdeliusAppointmentId(any()) }
-    verify(exactly = 0) { scheduleService.createNDeliusAppointments(any(), any()) }
+    verify(exactly = 0) { scheduleService.recreateMissingNDeliusAppointments(any(), any()) }
     verify {
       telemetryService.logToAppInsights(
         eventName = "Appointment.update-nDelius.failure",
@@ -2626,7 +2999,8 @@ class SessionServiceTest {
   fun `should successfully update NDelius appointments for a single session`() {
     // Given
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Post-programme reviews")
     val nDeliusAppointmentId = UUID.randomUUID()
     sessionEntity.ndeliusAppointments.add(
@@ -2679,7 +3053,8 @@ class SessionServiceTest {
   fun `should fail to update NDelius appointments for a single session`() {
     // Given
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Post-programme reviews")
     val nDeliusAppointmentId = UUID.randomUUID()
     sessionEntity.ndeliusAppointments.add(
@@ -2729,7 +3104,7 @@ class SessionServiceTest {
   @Test
   fun `should fail to update NDelius appointments for a single session when NDelius is unavailable`() {
     // Given
-    val referralEntity = ReferralEntityFactory().withPersonName("John Smith").produce()
+    val referralEntity = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Post-programme reviews")
     val nDeliusAppointmentId = UUID.randomUUID()
     sessionEntity.ndeliusAppointments.add(
@@ -2774,7 +3149,7 @@ class SessionServiceTest {
   @Test
   fun `should recreate missing NDelius appointments after a bad request for a single session`() {
     // Given
-    val referralEntity = ReferralEntityFactory().withPersonName("John Smith").produce()
+    val referralEntity = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Post-programme reviews")
     val nDeliusAppointmentId = UUID.randomUUID()
     val appointment =
@@ -2786,7 +3161,7 @@ class SessionServiceTest {
     sessionEntity.ndeliusAppointments.add(appointment)
 
     every { nDeliusAppointmentRepository.findByNdeliusAppointmentId(nDeliusAppointmentId) } returns listOf(appointment)
-    every { scheduleService.createNDeliusAppointments(any(), any()) } just Runs
+    every { scheduleService.recreateMissingNDeliusAppointments(any(), any()) } just Runs
     every { nDeliusIntegrationApiClient.updateAppointmentsInDelius(any()) } returns
       ClientResult.Failure.StatusCode(
         method = HttpMethod.PUT,
@@ -2804,7 +3179,7 @@ class SessionServiceTest {
       nDeliusAppointmentRepository.findByNdeliusAppointmentId(nDeliusAppointmentId)
     }
     verify {
-      scheduleService.createNDeliusAppointments(
+      scheduleService.recreateMissingNDeliusAppointments(
         match { it.single().ndeliusAppointmentId == nDeliusAppointmentId },
         match { it.single().reference == nDeliusAppointmentId },
       )
@@ -2814,7 +3189,7 @@ class SessionServiceTest {
   @Test
   fun `should fail when NDelius returns an unrelated bad request for appointment update for a single session`() {
     // Given
-    val referralEntity = ReferralEntityFactory().withPersonName("John Smith").produce()
+    val referralEntity = ReferralEntityFactory().withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Post-programme reviews")
     val nDeliusAppointmentId = UUID.randomUUID()
     sessionEntity.ndeliusAppointments.add(
@@ -2843,7 +3218,7 @@ class SessionServiceTest {
     // Then
     assertThat(exception.message).contains("Failure to update appointments")
     verify(exactly = 0) { nDeliusAppointmentRepository.findByNdeliusAppointmentId(any()) }
-    verify(exactly = 0) { scheduleService.createNDeliusAppointments(any(), any()) }
+    verify(exactly = 0) { scheduleService.recreateMissingNDeliusAppointments(any(), any()) }
     verify {
       telemetryService.logToAppInsights(
         eventName = "Appointment.update-nDelius.failure",
@@ -2857,9 +3232,12 @@ class SessionServiceTest {
   fun `should get a session with limited access offender check enabled`() {
     // Given
     val username = "user1"
-    val personName = "John Smith"
+    val personForename = "John"
+    val personSurname = "Smith"
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName(personName).produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename(personForename).withPersonSurname(personSurname)
+        .produce()
     val caseReferenceNumber = referralEntity.crn
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Getting started")
     val accessMap = mapOf(caseReferenceNumber to Access(isLimitedAccessOffender = true, isExcluded = true))
@@ -2880,7 +3258,8 @@ class SessionServiceTest {
     assertThat(result.isCatchup).isEqualTo(sessionEntity.isCatchup)
     assertThat(result.pageTitle).isEqualTo("Delete Getting started 1")
     assertThat(result.referrals).hasSize(1)
-    assertThat(result.referrals.first().personName).isEqualTo(personName)
+    assertThat(result.referrals.first().personName.forename).isEqualTo(personForename)
+    assertThat(result.referrals.first().personName.surname).isEqualTo(personSurname)
     assertThat(result.referrals.first().isExcluded).isTrue()
     assertThat(result.referrals.first().isLimitedAccessOffender).isTrue()
 
@@ -2909,14 +3288,17 @@ class SessionServiceTest {
       fixedClock,
       userAccessService = userAccessService,
       nDeliusAppointmentRepository,
-      programmeGroupRepository,
       referralService = referralService,
       referralStatusDescriptionRepository = referralStatusDescriptionRepository,
+      programmeGroupRepository,
     )
     val username = "user1"
-    val personName = "John Smith"
+    val personForename = "John"
+    val personSurname = "Smith"
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName(personName).produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename(personForename).withPersonSurname(personSurname)
+        .produce()
     val caseReferenceNumber = referralEntity.crn
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Getting started")
     val accessMap = mapOf(caseReferenceNumber to Access(isLimitedAccessOffender = false, isExcluded = false))
@@ -2937,7 +3319,8 @@ class SessionServiceTest {
     assertThat(result.isCatchup).isEqualTo(sessionEntity.isCatchup)
     assertThat(result.pageTitle).isEqualTo("Delete Getting started 1")
     assertThat(result.referrals).hasSize(1)
-    assertThat(result.referrals.first().personName).isEqualTo(personName)
+    assertThat(result.referrals.first().personName.forename).isEqualTo(personForename)
+    assertThat(result.referrals.first().personName.surname).isEqualTo(personSurname)
     assertThat(result.referrals.first().isExcluded).isFalse()
     assertThat(result.referrals.first().isLimitedAccessOffender).isFalse()
 
@@ -2950,9 +3333,12 @@ class SessionServiceTest {
   fun `should get a session attendees with limited access offender check enabled`() {
     // Given
     val username = "user1"
-    val personName = "John Smith"
+    val personForename = "John"
+    val personSurname = "Smith"
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName(personName).produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename(personForename).withPersonSurname(personSurname)
+        .produce()
     val caseReferenceNumber = referralEntity.crn
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Getting started")
     val accessMap = mapOf(caseReferenceNumber to Access(isLimitedAccessOffender = true, isExcluded = true))
@@ -2975,7 +3361,8 @@ class SessionServiceTest {
     assertThat(result.sessionName).isEqualTo("Getting started 1")
     assertThat(result.isCatchup).isEqualTo(sessionEntity.isCatchup)
     assertThat(result.attendees).hasSize(1)
-    assertThat(result.attendees.first().name).isEqualTo(personName)
+    assertThat(result.attendees.first().name.forename).isEqualTo(personForename)
+    assertThat(result.attendees.first().name.surname).isEqualTo(personSurname)
     assertThat(result.attendees.first().isExcluded).isTrue()
     assertThat(result.attendees.first().isLimitedAccessOffender).isTrue()
 
@@ -3005,14 +3392,17 @@ class SessionServiceTest {
       fixedClock,
       userAccessService = userAccessService,
       nDeliusAppointmentRepository,
-      programmeGroupRepository,
       referralService = referralService,
       referralStatusDescriptionRepository = referralStatusDescriptionRepository,
+      programmeGroupRepository,
     )
     val username = "user1"
-    val personName = "John Smith"
+    val personForename = "John"
+    val personSurname = "Smith"
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName(personName).produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename(personForename).withPersonSurname(personSurname)
+        .produce()
     val caseReferenceNumber = referralEntity.crn
     val sessionEntity = sessionWithAttendees(listOf(referralEntity), moduleName = "Getting started")
     val programmeGroupMembershipEntity = ProgrammeGroupMembershipFactory().withReferral(referralEntity).produce()
@@ -3035,7 +3425,8 @@ class SessionServiceTest {
     assertThat(result.sessionName).isEqualTo("Getting started 1")
     assertThat(result.isCatchup).isEqualTo(sessionEntity.isCatchup)
     assertThat(result.attendees).hasSize(1)
-    assertThat(result.attendees.first().name).isEqualTo(personName)
+    assertThat(result.attendees.first().name.forename).isEqualTo(personForename)
+    assertThat(result.attendees.first().name.surname).isEqualTo(personSurname)
     assertThat(result.attendees.first().isExcluded).isFalse()
     assertThat(result.attendees.first().isLimitedAccessOffender).isFalse()
 
@@ -3113,7 +3504,8 @@ class SessionServiceTest {
     // Given: Previous attendance recorded with outcome ATTC and no notes
     val sessionId = UUID.randomUUID()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("John Smith").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity))
 
     // Record initial attendance with ATTC outcome (no notes)
@@ -3179,7 +3571,8 @@ class SessionServiceTest {
     // Given: Previous attendance recorded with outcome ATTC
     val sessionId = UUID.randomUUID()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("Jane Doe").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("Jane").withPersonSurname("Doe").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity))
 
     recordAttendanceOnSession(sessionEntity, referralEntity, ATTC, notes = null)
@@ -3256,7 +3649,8 @@ class SessionServiceTest {
     // Given: Previous attendance with outcome ATTC and no notes
     val sessionId = UUID.randomUUID()
     val referralId = UUID.randomUUID()
-    val referralEntity = ReferralEntityFactory().withId(referralId).withPersonName("Alex River").produce()
+    val referralEntity =
+      ReferralEntityFactory().withId(referralId).withPersonForename("Alex").withPersonSurname("River").produce()
     val sessionEntity = sessionWithAttendees(listOf(referralEntity))
 
     recordAttendanceOnSession(sessionEntity, referralEntity, ATTC, notes = null)
@@ -3350,7 +3744,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -3445,7 +3840,8 @@ class SessionServiceTest {
     val referralEntity1 =
       ReferralEntityFactory()
         .withId(referralId1)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory1))
         .produce()
     val referralStatusHistory2 =
@@ -3457,7 +3853,8 @@ class SessionServiceTest {
     val referralEntity2 =
       ReferralEntityFactory()
         .withId(referralId2)
-        .withPersonName("Jane Doe")
+        .withPersonForename("Jane")
+        .withPersonSurname("Doe")
         .withStatusHistories(mutableListOf(referralStatusHistory2))
         .produce()
 
@@ -3569,7 +3966,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -3648,7 +4046,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -3727,7 +4126,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -3811,7 +4211,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .withStatusHistories(mutableListOf(referralStatusHistory))
         .produce()
     val sessionEntity =
@@ -3885,7 +4286,8 @@ class SessionServiceTest {
     val referralEntity =
       ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("John Smith")
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
         .produce()
     val sessionEntity =
       SessionFactory()

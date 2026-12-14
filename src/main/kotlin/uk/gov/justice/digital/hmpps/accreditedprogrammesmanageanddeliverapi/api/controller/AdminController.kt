@@ -24,6 +24,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.StatusUpdateResponse
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.model.FindAndReferReferralDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.create.CreateReferralStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.create.PopulatePersonalDetailsRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.AdminService
@@ -33,6 +34,8 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.util
 import java.util.UUID
 
 data class PopulatePersonalDetailsResponse(val ids: List<String>)
+
+data class CreateReferralResponse(val referralId: UUID)
 
 /**
  * Controller for developer / admin operations - not for public (e.g. Web UI) use
@@ -248,5 +251,52 @@ class AdminController(
   fun resolveReferralEventNumbers(): ResponseEntity<Void> {
     referralEventNumberResolverService.resolveAllEventNumbers()
     return ResponseEntity.ok().build()
+  }
+
+  @Operation(
+    tags = ["Admin"],
+    summary = "Recreate missing referral",
+    operationId = "createMissingReferral",
+    description = """Create the specified missing referral from the Find and Refer referral details.
+      |
+      |This is useful when a referral may have been deleted by accident or is missing from our db from the IM migration.
+      |It uses the same process as a referral created from a domain event, so personal details, sentence details, cohort,
+      |LDC status and reporting location are all fetched from nDelius and OASys.
+      |
+      |If a referral already exists for the CRN, sourced from reference and sourced from type, a 409 is returned.
+      |
+      |Please note the person reference type must be CRN and the CRN must exist in nDelius or this will not work.""",
+    responses = [
+      ApiResponse(
+        responseCode = "200",
+        description = "Referral created successfully",
+      ),
+      ApiResponse(
+        responseCode = "400",
+        description = "Invalid request format or person reference type is not CRN",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+      ApiResponse(
+        responseCode = "401",
+        description = "Unauthorized",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+      ApiResponse(
+        responseCode = "409",
+        description = "The referral already exists",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+      ),
+    ],
+    security = [SecurityRequirement(name = "bearerAuth")],
+  )
+  @PostMapping("/admin/referral/create-referral", consumes = [MediaType.APPLICATION_JSON_VALUE])
+  fun createReferral(
+    @RequestBody request: FindAndReferReferralDetails,
+  ): ResponseEntity<CreateReferralResponse> {
+    log.info("Received request to recreate referral for CRN: ${request.personReference} and sourced from reference: ${request.sourcedFromReference}")
+    val referral = adminService.createMissingReferral(request)
+    log.info("Recreate referral request complete, referral id: ${referral.id}")
+
+    return ResponseEntity.ok(CreateReferralResponse(referralId = referral.id!!))
   }
 }

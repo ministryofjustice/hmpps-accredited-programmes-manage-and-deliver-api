@@ -82,7 +82,6 @@ class ReferralServiceTest {
   private val sentenceService: SentenceService = mockk()
   private val referralStatusService: ReferralStatusService = mockk()
   private val programmeGroupMembershipService: ProgrammeGroupMembershipService = mockk()
-  private val programmeGroupService: ProgrammeGroupService = mockk()
   private val applicationEventPublisher: ApplicationEventPublisher = mockk()
   private val sessionNameFormatter: SessionNameFormatter = mockk()
   private val referralCohortHistoryRepository: ReferralCohortHistoryRepository = mockk()
@@ -95,11 +94,14 @@ class ReferralServiceTest {
   private val transactionTemplate: TransactionTemplate = mockk()
   private val nDeliusAppointmentRepository: NDeliusAppointmentRepository = mockk()
   private val messageHistoryRepository: MessageHistoryRepository = mockk()
+  private val featureFlagService: FeatureFlagService = mockk()
 
   private lateinit var referralService: ReferralService
 
   @BeforeEach
   fun beforeEach() {
+    every { featureFlagService.isEnabled(any()) } returns false
+
     referralService = ReferralService(
       findAndReferInterventionApiClient = findAndReferInterventionApiClient,
       nDeliusIntegrationApiClient = nDeliusIntegrationApiClient,
@@ -116,7 +118,6 @@ class ReferralServiceTest {
       referralReportingLocationRepository = referralReportingLocationRepository,
       sentenceService = sentenceService,
       programmeGroupMembershipService = programmeGroupMembershipService,
-      programmeGroupService = programmeGroupService,
       sessionNameFormatter = sessionNameFormatter,
       referralStatusService = referralStatusService,
       referralCohortHistoryRepository = referralCohortHistoryRepository,
@@ -130,6 +131,7 @@ class ReferralServiceTest {
       nDeliusAppointmentRepository = nDeliusAppointmentRepository,
       messageHistoryRepository = messageHistoryRepository,
       userAccessService = userAccessService,
+      featureFlagService = featureFlagService,
     )
   }
 
@@ -771,7 +773,8 @@ class ReferralServiceTest {
   fun `updateStatus should remove from group when transition is not continuing`() {
     // Given
     val referralId = UUID.randomUUID()
-    val referral = ReferralEntityFactory().withId(referralId).withPersonName("John Doe").produce()
+    val referral =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Doe").produce()
     val currentStatus = ReferralStatusDescriptionEntityFactory().withReferralStatusType(SCHEDULED).produce()
     val currentHistory = ReferralStatusHistoryEntityFactory().produce(referral, currentStatus)
     val incomingStatus = ReferralStatusDescriptionEntityFactory().withReferralStatusType(WITHDRAWN).produce()
@@ -907,7 +910,7 @@ class ReferralServiceTest {
 
     // Then
     assertThat(response.referralStatusHistory).isEqualTo(savedHistory.toApi())
-    assertThat(response.message).isEqualTo("${referral.personName}'s referral status is now ${ON_PROGRAMME.displayName}.")
+    assertThat(response.message).isEqualTo("${referral.personForename} ${referral.personSurname}'s referral status is now ${ON_PROGRAMME.displayName}.")
 
     verify {
       referralStatusHistoryRepository.save(
@@ -966,7 +969,8 @@ class ReferralServiceTest {
   fun `updateStatus should NOT include removed from group in message when status is Programme complete`() {
     // Given
     val referralId = UUID.randomUUID()
-    val referral = ReferralEntityFactory().withId(referralId).withPersonName("John Doe").produce()
+    val referral =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Doe").produce()
     val currentStatus = ReferralStatusDescriptionEntityFactory().withReferralStatusType(SCHEDULED).produce()
     val currentHistory = ReferralStatusHistoryEntityFactory().produce(referral, currentStatus)
     val incomingStatus = ReferralStatusDescriptionEntityFactory().withReferralStatusType(PROGRAMME_COMPLETE).produce()
@@ -1485,7 +1489,6 @@ class ReferralServiceTest {
       membership,
     )
     every { sessionRepository.findAllByProgrammeGroupIdIn(any()) } returns listOf(session, futureSession)
-    every { programmeGroupService.getAttendanceTextFromOutcome(null) } returns "To be confirmed"
     every { sessionNameFormatter.format(any(), any()) } returns "Session 1"
 
     // When
@@ -1537,7 +1540,6 @@ class ReferralServiceTest {
       oldMembership,
     )
     every { sessionRepository.findAllByProgrammeGroupIdIn(any()) } returns listOf(session)
-    every { programmeGroupService.getAttendanceTextFromOutcome(attendance.outcomeType) } returns "Attended"
     every { sessionNameFormatter.format(any(), any()) } returns "Session 1"
 
     // When
@@ -1545,7 +1547,7 @@ class ReferralServiceTest {
 
     // Then
     assertThat(result.attendanceHistory).hasSize(1)
-    assertThat(result.attendanceHistory.single().attendanceStatus).isEqualTo("Attended")
+    assertThat(result.attendanceHistory.single().attendanceStatus).isEqualTo("Attended - Complied")
   }
 
   @Nested
