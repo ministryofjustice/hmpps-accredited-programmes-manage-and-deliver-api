@@ -690,7 +690,7 @@ class ReferralService(
         activeGroupMembership.programmeGroup,
         createdBy,
       )
-      if (incomingReferralStatusDescription.referralStatusType.displayName != "Programme complete") {
+      if (incomingReferralStatusDescription.referralStatusType != PROGRAMME_COMPLETE) {
         message =
           "${referral.personForename} ${referral.personSurname}'s referral status is now ${
             ReferralStatusUtils.formatStatus(
