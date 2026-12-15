@@ -17,6 +17,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonalDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralStatusTransitions
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralWithStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.RemoveReferralFromGroupStatusTransitions
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.SentenceInformation
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.attendance.AttendanceHistoryResponse
@@ -165,10 +166,9 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response.crn).isEqualTo(savedReferral.crn)
       assertThat(response.interventionName).isEqualTo(savedReferral.interventionName)
       assertThat(response.currentStatusDescription).isEqualTo("Awaiting allocation")
-      assertThat(response.personName).isEqualTo("$forename $middleNames $surname")
-      assertThat(response.personForename).isEqualTo(forename)
-      assertThat(response.personSurname).isEqualTo(surname)
-      assertThat(response.personMiddleNames).isEqualTo(middleNames)
+      assertThat(response.personName.forename).isEqualTo(forename)
+      assertThat(response.personName.surname).isEqualTo(surname)
+      assertThat(response.personName.middleNames).isEqualTo(middleNames)
       assertThat(response.dateOfBirth).isEqualTo(nDeliusPersonalDetails.dateOfBirth)
       assertThat(response.createdAt).isEqualTo(savedReferral.createdAt.toLocalDate())
       assertThat(response.cohort).isEqualTo(OffenceCohort.SEXUAL_OFFENCE)
@@ -224,10 +224,9 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response.id).isEqualTo(savedReferral.id)
       assertThat(response.crn).isEqualTo(savedReferral.crn)
       assertThat(response.interventionName).isEqualTo(savedReferral.interventionName)
-      assertThat(response.personName).isEqualTo("$forename $middleNames $surname")
-      assertThat(response.personForename).isEqualTo(forename)
-      assertThat(response.personSurname).isEqualTo(surname)
-      assertThat(response.personMiddleNames).isEqualTo(middleNames)
+      assertThat(response.personName.forename).isEqualTo(forename)
+      assertThat(response.personName.surname).isEqualTo(surname)
+      assertThat(response.personName.middleNames).isEqualTo(middleNames)
       assertThat(response.dateOfBirth).isEqualTo(nDeliusPersonalDetails.dateOfBirth)
       assertThat(response.createdAt).isEqualTo(savedReferral.createdAt.toLocalDate())
       assertThat(response.cohort).isEqualTo(OffenceCohort.SEXUAL_OFFENCE)
@@ -289,10 +288,9 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response.id).isEqualTo(savedReferral.id)
       assertThat(response.crn).isEqualTo(savedReferral.crn)
       assertThat(response.interventionName).isEqualTo(savedReferral.interventionName)
-      assertThat(response.personName).isEqualTo("$forename $middleNames $surname")
-      assertThat(response.personForename).isEqualTo(forename)
-      assertThat(response.personSurname).isEqualTo(surname)
-      assertThat(response.personMiddleNames).isEqualTo(middleNames)
+      assertThat(response.personName.forename).isEqualTo(forename)
+      assertThat(response.personName.surname).isEqualTo(surname)
+      assertThat(response.personName.middleNames).isEqualTo(middleNames)
       assertThat(response.dateOfBirth).isEqualTo(nDeliusPersonalDetails.dateOfBirth)
       assertThat(response.createdAt).isEqualTo(savedReferral.createdAt.toLocalDate())
       assertThat(response.cohort).isEqualTo(OffenceCohort.SEXUAL_OFFENCE)
@@ -351,10 +349,9 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response.id).isEqualTo(savedReferral.id)
       assertThat(response.crn).isEqualTo(savedReferral.crn)
       assertThat(response.interventionName).isEqualTo(savedReferral.interventionName)
-      assertThat(response.personName).isEqualTo("$forename $middleNames $surname")
-      assertThat(response.personForename).isEqualTo(forename)
-      assertThat(response.personSurname).isEqualTo(surname)
-      assertThat(response.personMiddleNames).isEqualTo(middleNames)
+      assertThat(response.personName.forename).isEqualTo(forename)
+      assertThat(response.personName.surname).isEqualTo(surname)
+      assertThat(response.personName.middleNames).isEqualTo(middleNames)
       assertThat(response.dateOfBirth).isEqualTo(nDeliusPersonalDetails.dateOfBirth)
       assertThat(response.createdAt).isEqualTo(savedReferral.createdAt.toLocalDate())
       assertThat(response.cohort).isEqualTo(OffenceCohort.SEXUAL_OFFENCE)
@@ -854,6 +851,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         ),
         team = CodeDescription("TEAM001", "Primary Team"),
         probationDeliveryUnit = primaryPdu,
+        region = CodeDescription(code = "REGION001", description = "Test Region"),
         officeLocations = primaryOffices,
       )
 
@@ -895,7 +893,6 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         referralEntity,
         listOf(statusHistory, cohortHistory),
       )
-      referralRepository.findByCrn(referralEntity.crn)[0]
 
       nDeliusApiStubs.stubAccessCheck(granted = true, referralEntity.crn)
       nDeliusApiStubs.stubPersonalDetailsResponse(nDeliusPersonalDetails)
@@ -906,7 +903,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       )
 
       assertThat(response).hasFieldOrProperty("crn")
-      assertThat(response).hasFieldOrProperty("name")
+      assertThat(response).hasFieldOrProperty("personName")
       assertThat(response).hasFieldOrProperty("dateOfBirth")
       assertThat(response).hasFieldOrProperty("ethnicity")
       assertThat(response).hasFieldOrProperty("age")
@@ -915,7 +912,8 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response).hasFieldOrProperty("probationDeliveryUnit")
 
       assertThat(response.crn).isEqualTo(nDeliusPersonalDetails.crn)
-      assertThat(response.name).isEqualTo(nDeliusPersonalDetails.name.getNameAsString())
+      assertThat(response.personName.forename).isEqualTo(nDeliusPersonalDetails.name.forename)
+      assertThat(response.personName.surname).isEqualTo(nDeliusPersonalDetails.name.surname)
       assertThat(response.dateOfBirth).isEqualTo(nDeliusPersonalDetails.dateOfBirth)
       assertThat(response.ethnicity).isEqualTo(nDeliusPersonalDetails.ethnicity?.description)
       assertThat(response.age).isEqualTo(nDeliusPersonalDetails.age)
@@ -942,7 +940,6 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         referralEntity,
         listOf(statusHistory, cohortHistory),
       )
-      referralRepository.findByCrn(referralEntity.crn)[0]
 
       nDeliusApiStubs.stubAccessCheck(granted = true, referralEntity.crn)
       nDeliusApiStubs.stubPersonalDetailsResponse(nDeliusPersonalDetails)
@@ -953,7 +950,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       )
 
       assertThat(response).hasFieldOrProperty("crn")
-      assertThat(response).hasFieldOrProperty("name")
+      assertThat(response).hasFieldOrProperty("personName")
       assertThat(response).hasFieldOrProperty("dateOfBirth")
       assertThat(response).hasFieldOrProperty("ethnicity")
       assertThat(response).hasFieldOrProperty("age")
@@ -962,7 +959,8 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response).hasFieldOrProperty("probationDeliveryUnit")
 
       assertThat(response.crn).isEqualTo(nDeliusPersonalDetails.crn)
-      assertThat(response.name).isEqualTo(nDeliusPersonalDetails.name.getNameAsString())
+      assertThat(response.personName.forename).isEqualTo(nDeliusPersonalDetails.name.forename)
+      assertThat(response.personName.surname).isEqualTo(nDeliusPersonalDetails.name.surname)
       assertThat(response.dateOfBirth).isEqualTo(nDeliusPersonalDetails.dateOfBirth)
       assertThat(response.ethnicity).isNull()
       assertThat(response.age).isEqualTo(nDeliusPersonalDetails.age)
@@ -1562,6 +1560,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
           code = "PDU001",
           description = "(Wiremocked) London PDU",
         ),
+        region = CodeDescription(code = "REGION001", description = "Test Region"),
         officeLocations = listOf(
           CodeDescription(code = "OFF001", description = "(Wiremocked) Waterloo Office"),
           CodeDescription(code = "OFF002", description = "(Wiremocked) Victoria Office"),
@@ -1973,7 +1972,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
     fun `should return attendance history with sessions when referral has attended sessions`() {
       // Given
       val group = testGroupHelper.createGroup()
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       testGroupHelper.allocateToGroup(group, referral)
       moveGroupSessionsIntoThePast(group.id!!)
 
@@ -2025,7 +2024,8 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.popName).isEqualTo("Alex River")
+      assertThat(response.popName.forename).isEqualTo("Alex")
+      assertThat(response.popName.surname).isEqualTo("River")
       assertThat(response.currentlyAllocatedGroupCode).isEqualTo(group.code)
       assertThat(response.currentlyAllocatedGroupId).isEqualTo(group.id)
       assertThat(response.attendanceHistory).hasSizeGreaterThan(1)
@@ -2033,7 +2033,8 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       assertThat(attendedSession.attendanceStatus).isEqualTo("Attended - Complied")
       assertThat(attendedSession.hasNotes).isTrue()
       assertThat(attendedSession.groupId).isEqualTo(group.id)
-      assertThat(attendedSession.popName).isEqualTo("Alex River")
+      assertThat(attendedSession.popName.forename).isEqualTo("Alex")
+      assertThat(attendedSession.popName.surname).isEqualTo("River")
       assertThat(attendedSession.sessionName).isEqualTo("Getting started 1")
       assertThat(attendedSession.isCatchup).isFalse()
     }
@@ -2042,7 +2043,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
     fun `should return sessions when referral has no attendance recorded`() {
       // Given
       val group = testGroupHelper.createGroup(earliestStartDate = LocalDate.now().minusWeeks(4))
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       testGroupHelper.allocateToGroup(group, referral)
       moveGroupSessionsIntoThePast(group.id!!)
 
@@ -2054,7 +2055,8 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.popName).isEqualTo("Alex River")
+      assertThat(response.popName.forename).isEqualTo("Alex")
+      assertThat(response.popName.surname).isEqualTo("River")
       assertThat(response.currentlyAllocatedGroupCode).isEqualTo(group.code)
       assertThat(response.currentlyAllocatedGroupId).isEqualTo(group.id)
       assertThat(response.attendanceHistory).isNotEmpty()
@@ -2064,7 +2066,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
     @Test
     fun `should return attendance history with null group when referral is not allocated`() {
       // Given
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
 
       // When
       val response = performRequestAndExpectOk(
@@ -2074,7 +2076,8 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.popName).isEqualTo("Alex River")
+      assertThat(response.popName.forename).isEqualTo("Alex")
+      assertThat(response.popName.surname).isEqualTo("River")
       assertThat(response.currentlyAllocatedGroupCode).isNull()
       assertThat(response.currentlyAllocatedGroupId).isNull()
       assertThat(response.attendanceHistory).isEmpty()
@@ -2098,7 +2101,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
     fun `should return attendance history in session date order`() {
       // Given
       val group = testGroupHelper.createGroup()
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       testGroupHelper.allocateToGroup(group, referral)
       moveGroupSessionsIntoThePast(group.id!!)
 
@@ -2155,6 +2158,137 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       // Then
       assertThat(response.attendanceHistory).hasSizeGreaterThan(2)
       assertThat(response.attendanceHistory.map { it.unformattedDate }).isSortedAccordingTo(compareBy { it })
+    }
+  }
+
+  @Nested
+  @DisplayName("Get referrals with status history endpoint")
+  inner class GetReferralsWithStatusHistory {
+    @Test
+    fun `should return 200 with single referral and its status history`() {
+      // Given
+      val referralEntity = ReferralEntityFactory().produce()
+      val statusHistory = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.of(2025, 9, 24, 15, 0))
+        .produce(
+          referralEntity,
+          referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ASSESSMENT)!!,
+        )
+      val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
+
+      testDataGenerator.createReferralWithFields(
+        referralEntity,
+        listOf(statusHistory, cohortHistory),
+      )
+
+      val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
+
+      // When
+      val response = webTestClient
+        .method(HttpMethod.GET)
+        .uri("/crn/${savedReferral.crn}/status-history")
+        .accept(MediaType.APPLICATION_JSON)
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBodyList(ReferralWithStatusHistory::class.java)
+        .returnResult().responseBody!!
+
+      // Then
+      assertThat(response).hasSize(1)
+      val referralWithHistory = response[0]
+      assertThat(referralWithHistory.id).isEqualTo(savedReferral.id)
+      assertThat(referralWithHistory.crn).isEqualTo(savedReferral.crn)
+      assertThat(referralWithHistory.personName).isEqualTo(savedReferral.personName)
+      assertThat(referralWithHistory.createdAt).isEqualTo(savedReferral.createdAt)
+      assertThat(referralWithHistory.statusHistory).hasSize(1)
+      assertThat(referralWithHistory.statusHistory[0].referralStatusDescriptionName).isEqualTo("Awaiting assessment")
+    }
+
+    @Test
+    fun `should return 200 with multiple referrals and their status histories for the same CRN`() {
+      // Given
+      val crn = "X123456"
+      val referral1 = ReferralEntityFactory().withCrn(crn).produce()
+      val status1 = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.of(2025, 9, 24, 15, 0))
+        .produce(
+          referral1,
+          referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ASSESSMENT)!!,
+        )
+      val cohort1 = ReferralCohortHistoryFactory().withReferral(referral1).produce()
+
+      testDataGenerator.createReferralWithFields(referral1, listOf(status1, cohort1))
+
+      val referral2 = ReferralEntityFactory().withCrn(crn).produce()
+      val status2 = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.of(2025, 9, 25, 10, 0))
+        .produce(
+          referral2,
+          referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)!!,
+        )
+      val cohort2 = ReferralCohortHistoryFactory().withReferral(referral2).produce()
+
+      testDataGenerator.createReferralWithFields(referral2, listOf(status2, cohort2))
+
+      // When
+      val response = webTestClient
+        .method(HttpMethod.GET)
+        .uri("/crn/$crn/status-history")
+        .accept(MediaType.APPLICATION_JSON)
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBodyList(ReferralWithStatusHistory::class.java)
+        .returnResult().responseBody!!
+
+      // Then
+      assertThat(response).hasSize(2)
+      assertThat(response).allMatch { it.crn == crn }
+      val statuses = response.flatMap { it.statusHistory }.map { it.referralStatusDescriptionName }
+      assertThat(statuses).containsExactlyInAnyOrder("Awaiting assessment", "On programme")
+    }
+
+    @Test
+    fun `should return 404 when no referrals exist for CRN`() {
+      // Given
+      val nonExistentCrn = "X999999"
+
+      // When & Then
+      webTestClient
+        .method(HttpMethod.GET)
+        .uri("/crn/$nonExistentCrn/status-history")
+        .accept(MediaType.APPLICATION_JSON)
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isNotFound
+    }
+
+    @Test
+    fun `should return 403 when unauthorised`() {
+      // Given
+      val referralEntity = ReferralEntityFactory().produce()
+      val statusHistory = ReferralStatusHistoryEntityFactory().produce(
+        referralEntity,
+        referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ASSESSMENT)!!,
+      )
+      val cohortHistory = ReferralCohortHistoryFactory().withReferral(referralEntity).produce()
+
+      testDataGenerator.createReferralWithFields(
+        referralEntity,
+        listOf(statusHistory, cohortHistory),
+      )
+
+      val savedReferral = referralRepository.findByCrn(referralEntity.crn)[0]
+
+      // When & Then
+      webTestClient
+        .method(HttpMethod.GET)
+        .uri("/crn/${savedReferral.crn}/status-history")
+        .accept(MediaType.APPLICATION_JSON)
+        .headers(setAuthorisation(roles = listOf("ROLE_WRONG_ROLE")))
+        .exchange()
+        .expectStatus().isForbidden
     }
   }
 }

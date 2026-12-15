@@ -21,6 +21,9 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.clie
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeam
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeams
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.PagedCaseListReferrals
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntitySourcedFrom
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntitySourcedFrom.LICENCE_CONDITION
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntitySourcedFrom.REQUIREMENT
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.UserRegionOverrideEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralCohortHistoryFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralEntityFactory
@@ -31,10 +34,12 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.mode
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.BREACH
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.PROGRAMME_COMPLETE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralCaseListItemRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusDescriptionRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.UserRegionOverrideRepository
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -52,6 +57,9 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var userRegionOverrideRepository: UserRegionOverrideRepository
+
+  @Autowired
+  private lateinit var referralRepository: ReferralRepository
 
   @Nested
   @DisplayName("GetCaseListReferrals")
@@ -111,7 +119,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
         referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)!!
 
       val referral1 = ReferralEntityFactory()
-        .withPersonName("Joe Bloggs")
+        .withPersonForename("Joe")
+        .withPersonSurname("Bloggs")
         .withCrn("X7182552")
         .withSex("Male")
         .withInterventionName("Building Choices")
@@ -129,7 +138,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       val cohortHistory1 = ReferralCohortHistoryFactory().withReferral(referral1).produce()
 
       val referral2 = ReferralEntityFactory()
-        .withPersonName("Alex River")
+        .withPersonForename("Alex")
+        .withPersonSurname("River")
         .withCrn("CRN-999999")
         .withSex("Female")
         .withInterventionName("Building Choices")
@@ -148,7 +158,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
         ReferralCohortHistoryFactory().withReferral(referral2).withCohort(OffenceCohort.SEXUAL_OFFENCE).produce()
 
       val referral3 = ReferralEntityFactory()
-        .withPersonName("Jane Adams")
+        .withPersonForename("Jane")
+        .withPersonSurname("Adams")
         .withCrn("CRN-888888")
         .withSex("Female")
         .withInterventionName("Building Choices")
@@ -166,7 +177,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       val cohortHistory3 = ReferralCohortHistoryFactory().withReferral(referral3).produce()
 
       val referral4 = ReferralEntityFactory()
-        .withPersonName("Pete Grims")
+        .withPersonForename("Pete")
+        .withPersonSurname("Grims")
         .withCrn("CRN-777777")
         .withSex("Male")
         .withInterventionName("New Me")
@@ -184,7 +196,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       val cohortHistory4 = ReferralCohortHistoryFactory().withReferral(referral4).produce()
 
       val referral5 = ReferralEntityFactory()
-        .withPersonName("James Hayden")
+        .withPersonForename("James")
+        .withPersonSurname("Hayden")
         .withCrn("CRN-66666")
         .withSex("Male")
         .withInterventionName("Building Choices")
@@ -202,7 +215,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       val cohortHistory5 = ReferralCohortHistoryFactory().withReferral(referral5).produce()
 
       val referral6 = ReferralEntityFactory()
-        .withPersonName("Andrew Crosforth")
+        .withPersonForename("Andrew")
+        .withPersonSurname("Crosforth")
         .withCrn("CRN-555555")
         .withSex("Male")
         .withInterventionName("Building Choices")
@@ -220,7 +234,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       val cohortHistory6 = ReferralCohortHistoryFactory().withReferral(referral6).produce()
 
       val referral7 = ReferralEntityFactory()
-        .withPersonName("James Mars")
+        .withPersonForename("James")
+        .withPersonSurname("Mars")
         .withCrn("CRN-111111")
         .withSex("Male")
         .withInterventionName("Building Choices")
@@ -238,7 +253,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       val cohortHistory7 = ReferralCohortHistoryFactory().withReferral(referral7).produce()
 
       val referral8 = ReferralEntityFactory()
-        .withPersonName("Other Region Person")
+        .withPersonForename("Other")
+        .withPersonSurname("Region Person")
         .withCrn("CRN-888888")
         .withSex("Female")
         .withInterventionName("Building Choices")
@@ -540,6 +556,113 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `getCaseListItems for OPEN referrals puts restricted referrals at the end of the whole list rather than each page`() {
+      // Given
+      nDeliusApiStubs.stubAccessCheckMixed(
+        grantedCrns = listOf("CRN-888888", "CRN-777777", "CRN-66666", "CRN-555555"),
+        restrictedCrns = listOf("CRN-999999"),
+        excludedCrns = listOf("X7182552"),
+      )
+
+      // When
+      val pages = (0..2).map { page ->
+        performRequestAndExpectOk(
+          HttpMethod.GET,
+          "/pages/caselist/open?sort=personForename,asc&size=2&page=$page",
+          object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+        ).pagedReferrals
+      }
+
+      // Then - Alex River (CRN-999999) would be first by forename if the user could see them
+      assertThat(pages.map { page -> page.content.map { it.crn } }).containsExactly(
+        listOf("CRN-555555", "CRN-66666"),
+        listOf("CRN-888888", "CRN-777777"),
+        listOf("CRN-999999", "X7182552"),
+      )
+      assertThat(pages.flatMap { page -> page.content.map { it.isExcluded } })
+        .containsExactly(false, false, false, false, true, true)
+      assertThat(pages.map { it.totalElements }).containsOnly(6)
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN referrals keeps restricted referrals in CRN order whatever the sort`() {
+      // Given
+      nDeliusApiStubs.stubAccessCheckMixed(
+        grantedCrns = listOf("CRN-888888", "CRN-777777", "CRN-66666", "CRN-555555"),
+        restrictedCrns = listOf("CRN-999999"),
+        excludedCrns = listOf("X7182552"),
+      )
+
+      // When
+      val response = performRequestAndExpectOk(
+        HttpMethod.GET,
+        "/pages/caselist/open?sort=personForename,desc",
+        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      )
+
+      // Then - by forename descending the restricted pair would be Joe Bloggs (X7182552) then Alex River (CRN-999999)
+      assertThat(response.pagedReferrals.content.map { it.crn })
+        .containsExactly("CRN-777777", "CRN-888888", "CRN-66666", "CRN-555555", "CRN-999999", "X7182552")
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN referrals leaves restricted referrals out of every page and the total when filtering`() {
+      // Given - only nDelius says the user can't see Joe Bloggs, the probation access control API doesn't list them as an LAO
+      nDeliusApiStubs.stubAccessCheckMixed(
+        grantedCrns = listOf("CRN-999999", "CRN-888888", "CRN-777777", "CRN-66666", "CRN-555555"),
+        excludedCrns = listOf("X7182552"),
+      )
+
+      // When
+      val pages = (0..1).map { page ->
+        performRequestAndExpectOk(
+          HttpMethod.GET,
+          "/pages/caselist/open?sex=Male&sort=personForename,asc&size=2&page=$page",
+          object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+        ).pagedReferrals
+      }
+
+      // Then
+      assertThat(pages.map { page -> page.content.map { it.crn } }).containsExactly(
+        listOf("CRN-555555", "CRN-66666"),
+        listOf("CRN-777777"),
+      )
+      assertThat(pages.map { it.totalElements }).containsOnly(3)
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN referrals sorts by the sentence end date the case list shows`() {
+      // Given
+      // A licence case shows its licence expiry date rather than its expected end date
+      updateEndDates("CRN-66666", LICENCE_CONDITION, sentenceEndDate = LocalDate.of(2029, 1, 1), licenceExpiryDate = LocalDate.of(2027, 1, 1))
+      // A licence case without a licence expiry date shows its expected end date
+      updateEndDates("CRN-888888", LICENCE_CONDITION, sentenceEndDate = LocalDate.of(2027, 3, 1))
+      updateEndDates("CRN-555555", REQUIREMENT, sentenceEndDate = LocalDate.of(2027, 6, 1))
+      // A requirement case shows its order end date even if it has a licence expiry date
+      updateEndDates("CRN-777777", REQUIREMENT, sentenceEndDate = LocalDate.of(2028, 1, 1), licenceExpiryDate = LocalDate.of(2026, 1, 1))
+      updateEndDates("X7182552", REQUIREMENT, sentenceEndDate = LocalDate.of(2028, 6, 1))
+      // CRN-999999 has no end date, which counts as the earliest
+
+      // When
+      val ascending = performRequestAndExpectOk(
+        HttpMethod.GET,
+        "/pages/caselist/open?sort=sentenceEndDate,asc",
+        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      )
+      val descending = performRequestAndExpectOk(
+        HttpMethod.GET,
+        "/pages/caselist/open?sort=sentenceEndDate,desc",
+        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      )
+
+      // Then
+      assertThat(ascending.pagedReferrals.content.map { it.crn })
+        .containsExactly("CRN-999999", "CRN-66666", "CRN-888888", "CRN-555555", "CRN-777777", "X7182552")
+      assertThat(descending.pagedReferrals.content.map { it.crn })
+        .containsExactly("X7182552", "CRN-777777", "CRN-555555", "CRN-888888", "CRN-66666", "CRN-999999")
+    }
+
+    @Test
     fun `getCaseListItems for OPEN referrals include manual override regions in results and filters`() {
       // Given
       userRegionOverrideRepository.save(
@@ -774,7 +897,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
       assertThat(response).isNotNull
       assertThat(response.pagedReferrals.totalElements).isEqualTo(1)
-      assertThat(referralCaseListItems.first().personName).isEqualTo("Alex River")
+      assertThat(referralCaseListItems.first().personName.forename).isEqualTo("Alex")
+      assertThat(referralCaseListItems.first().personName.surname).isEqualTo("River")
 
       referralCaseListItems.forEach { item ->
         assertThat(item).hasFieldOrProperty("crn")
@@ -800,15 +924,52 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       val referralCaseListItems = response.pagedReferrals.content
 
       assertThat(response).isNotNull
-      assertThat(response.pagedReferrals.totalElements).isEqualTo(1)
+      assertThat(response.pagedReferrals.totalElements).isEqualTo(1L)
 
       val referral = referralCaseListItems[0]
-      assertThat(referral.personName).isEqualTo("Alex River")
+      assertThat(referral.personName.forename).isEqualTo("Alex")
+      assertThat(referral.personName.surname).isEqualTo("River")
       assertThat(referral.crn).isEqualTo("CRN-999999")
       assertThat(referral.cohort).isEqualTo(OffenceCohort.SEXUAL_OFFENCE)
       assertThat(referral.referralStatus).isEqualTo("Awaiting assessment")
       assertThat(referral.statusLabelColour).isEqualTo("purple")
       assertThat(response.otherTabTotal).isEqualTo(0)
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN and search by personName and cohort (LDC) returns matching referrals`() {
+      // When
+      val response = performRequestAndExpectOk(
+        HttpMethod.GET,
+        "/pages/caselist/open?crnOrPersonName=Alex River&cohort=Sexual offence LDC",
+        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      )
+
+      // Then
+      assertThat(response).isNotNull
+      assertThat(response.pagedReferrals.totalElements).isEqualTo(0L)
+    }
+
+    @Test
+    fun `getCaseListItems for OPEN and search by CRN and cohort returns matching referrals`() {
+      // When
+      val response = performRequestAndExpectOk(
+        HttpMethod.GET,
+        "/pages/caselist/open?crnOrPersonName=CRN-999999&cohort=Sexual offence",
+        object : ParameterizedTypeReference<PagedCaseListReferrals<ReferralCaseListItem>>() {},
+      )
+
+      // Then
+      val referralCaseListItems = response.pagedReferrals.content
+
+      assertThat(response).isNotNull
+      assertThat(response.pagedReferrals.totalElements).isEqualTo(1L)
+
+      val referral = referralCaseListItems[0]
+      assertThat(referral.personName.forename).isEqualTo("Alex")
+      assertThat(referral.personName.surname).isEqualTo("River")
+      assertThat(referral.crn).isEqualTo("CRN-999999")
+      assertThat(referral.cohort).isEqualTo(OffenceCohort.SEXUAL_OFFENCE)
     }
 
     @Test
@@ -1036,7 +1197,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
       // Create a referral with a reportingTeam containing a comma
       val referral = ReferralEntityFactory()
-        .withPersonName("Test Person")
+        .withPersonForename("Test")
+        .withPersonSurname("Person")
         .withCrn("CRN-COMMA-TEAM")
         .withInterventionName("Building Choices")
         .produce()
@@ -1048,7 +1210,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       referral.referralReportingLocation = reportingLocation
 
       val referralNoMatch = ReferralEntityFactory()
-        .withPersonName("Test Person No Match")
+        .withPersonForename("Test")
+        .withPersonSurname("Person No Match")
         .withCrn("CRN-COMMA-TEAM-NO-MATCH")
         .withInterventionName("Building Choices")
         .produce()
@@ -1104,7 +1267,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
       // Create first referral with comma-containing team
       val referral1 = ReferralEntityFactory()
-        .withPersonName("Person One")
+        .withPersonForename("Person")
+        .withPersonSurname("One")
         .withCrn("CRN-MULTI-TEAM-1")
         .withInterventionName("Building Choices")
         .produce()
@@ -1117,7 +1281,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
       // Create second referral with normal team name
       val referral2 = ReferralEntityFactory()
-        .withPersonName("Person Two")
+        .withPersonForename("Person")
+        .withPersonSurname("Two")
         .withCrn("CRN-MULTI-TEAM-2")
         .withInterventionName("Building Choices")
         .produce()
@@ -1147,7 +1312,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       referral2.referralCohortHistories = mutableSetOf(cohortHistory2)
 
       val referralNoMatch = ReferralEntityFactory()
-        .withPersonName("Person Three")
+        .withPersonForename("Person")
+        .withPersonSurname("Three")
         .withCrn("CRN-MULTI-TEAM-NO-MATCH")
         .withInterventionName("Building Choices")
         .produce()
@@ -1203,7 +1369,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
       // Create a closed referral with a reportingTeam containing a comma
       val referral = ReferralEntityFactory()
-        .withPersonName("Closed Person")
+        .withPersonForename("Closed")
+        .withPersonSurname("Person")
         .withCrn("CRN-CLOSED-COMMA")
         .withInterventionName("New Me")
         .produce()
@@ -1215,7 +1382,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       referral.referralReportingLocation = reportingLocation
 
       val referralNoMatch = ReferralEntityFactory()
-        .withPersonName("Closed Person No Match")
+        .withPersonForename("Closed")
+        .withPersonSurname("Person No Match")
         .withCrn("CRN-CLOSED-COMMA-NO-MATCH")
         .withInterventionName("New Me")
         .produce()
@@ -1271,7 +1439,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
       // Create first closed referral with comma-containing team
       val referral1 = ReferralEntityFactory()
-        .withPersonName("Closed One")
+        .withPersonForename("Closed")
+        .withPersonSurname("One")
         .withCrn("CRN-CLOSED-MULTI-1")
         .withInterventionName("Building Choices")
         .produce()
@@ -1284,7 +1453,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
 
       // Create second closed referral with ampersand in team name
       val referral2 = ReferralEntityFactory()
-        .withPersonName("Closed Two")
+        .withPersonForename("Closed")
+        .withPersonSurname("Two")
         .withCrn("CRN-CLOSED-MULTI-2")
         .withInterventionName("Building Choices")
         .produce()
@@ -1314,7 +1484,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       referral2.referralCohortHistories = mutableSetOf(cohortHistory2)
 
       val referralNoMatch = ReferralEntityFactory()
-        .withPersonName("Closed Three")
+        .withPersonForename("Closed")
+        .withPersonSurname("Three")
         .withCrn("CRN-CLOSED-MULTI-NO-MATCH")
         .withInterventionName("Building Choices")
         .produce()
@@ -1457,7 +1628,8 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
       )
 
       val breachReferral = ReferralEntityFactory()
-        .withPersonName("Barry Reach")
+        .withPersonForename("Barry")
+        .withPersonSurname("Reach")
         .withCrn("CRN-BREACH1")
         .withInterventionName("Building Choices")
         .produce()
@@ -1546,5 +1718,19 @@ class CaseListControllerIntegrationTest : IntegrationTestBase() {
     }
 
     private fun encodeQueryParamValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
+
+    private fun updateEndDates(
+      crn: String,
+      sourcedFrom: ReferralEntitySourcedFrom,
+      sentenceEndDate: LocalDate,
+      licenceExpiryDate: LocalDate? = null,
+    ) {
+      referralRepository.findByCrn(crn).forEach { referral ->
+        referral.sourcedFrom = sourcedFrom
+        referral.sentenceEndDate = sentenceEndDate
+        referral.licenceExpiryDate = licenceExpiryDate
+        referralRepository.save(referral)
+      }
+    }
   }
 }

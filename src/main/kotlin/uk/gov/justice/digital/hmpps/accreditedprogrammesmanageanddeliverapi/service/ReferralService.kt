@@ -13,17 +13,20 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralOnProgrammeStatus
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralStatusHistory
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralWithStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.SentenceEndDateDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.StatusUpdateResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.attendance.AttendanceHistoryResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.attendance.AttendanceHistorySession
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ldc.UpdateLdc
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.toApi
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.toApiWithStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.ClientResult
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.FindAndReferInterventionApiClient
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.model.FindAndReferReferralDetails
@@ -33,7 +36,6 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.clie
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusCaseRequirementOrLicenceConditionResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusPersonalDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.RequirementOrLicenceConditionManager
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.getNameAsString
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.probationAccessControlApi.ProbationAccessControlApiClient
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.Constants.DEFAULT_CREATED_BY_VALUE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.Constants.UNKNOWN_USER_USERNAME
@@ -46,6 +48,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.enti
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralReportingLocationEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralStatusHistoryEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.listener.ReferralStatusUpdateEvent
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.FeatureFlag.REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.IntegrationActivityType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.IntegrationActivityType.GET_LICENCE_CONDITION_MANAGER_DETAILS_N_DELIUS
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.IntegrationActivityType.GET_PERSONAL_DETAILS_N_DELIUS
@@ -107,6 +110,7 @@ class ReferralService(
   private val nDeliusAppointmentRepository: NDeliusAppointmentRepository,
   private val messageHistoryRepository: MessageHistoryRepository,
   private val userAccessService: UserAccessService,
+  private val featureFlagService: FeatureFlagService,
 ) {
   companion object {
     private val log = LoggerFactory.getLogger(this::class.java)
@@ -150,6 +154,29 @@ class ReferralService(
       null
     }
 
+    // The referral's location comes from the manager of the requirement or licence condition it was created for if
+    // they're in a different region to the probation practitioner, otherwise from the probation practitioner
+    val requirementOrLicenceConditionManagerDeferred = if (featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)) {
+      async(Dispatchers.IO) {
+        try {
+          val eventId = checkNotNull(referral.eventId) { "Referral has no requirement or licence condition id" }
+          val response = when (checkNotNull(referral.sourcedFrom) { "Referral has no sourcedFrom" }) {
+            ReferralEntitySourcedFrom.REQUIREMENT -> nDeliusIntegrationApiClient.getRequirementManagerDetails(referral.crn, eventId)
+            ReferralEntitySourcedFrom.LICENCE_CONDITION -> nDeliusIntegrationApiClient.getLicenceConditionManagerDetails(referral.crn, eventId)
+          }
+          when (response) {
+            is ClientResult.Success -> response.body.manager
+            is ClientResult.Failure -> response.throwException()
+          }
+        } catch (ex: Exception) {
+          log.warn("Failed to fetch the requirement or licence condition manager for referral ${referral.id}, using the probation practitioner's location instead: ${ex.message}")
+          null
+        }
+      }
+    } else {
+      null
+    }
+
     val pniScore = pniDeferred?.await()
     if (pniScore != null) {
       if (!ldcOverridden) {
@@ -182,9 +209,10 @@ class ReferralService(
 
     val personalDetails = personalDetailsDeferred.await()
     val sentenceEndDateDetails = sentenceEndDateDeferred.await()
+    val requirementOrLicenceConditionManager = requirementOrLicenceConditionManagerDeferred?.await()
 
     if (personalDetails != null) {
-      updateReferralDetails(referral, personalDetails, sentenceEndDateDetails)
+      updateReferralDetails(referral, personalDetails, requirementOrLicenceConditionManager, sentenceEndDateDetails)
     } else {
       // If we at least have a sentence end date but no personal details, update just the sentence
       if (sentenceEndDateDetails != null &&
@@ -314,11 +342,34 @@ class ReferralService(
     referralEntity.referralLdcHistories = referralLdcHistories
 
     personalDetails?.let {
+      // The referral's location comes from the manager of the requirement or licence condition it was created for if
+      // they're in a different region to the probation practitioner, otherwise from the probation practitioner
+      val requirementOrLicenceConditionManager = if (featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)) {
+        try {
+          val crn = findAndReferReferralDetails.personReference
+          val eventId = findAndReferReferralDetails.sourcedFromReference
+          val response = when (findAndReferReferralDetails.sourcedFromReferenceType) {
+            ReferralEntitySourcedFrom.REQUIREMENT -> nDeliusIntegrationApiClient.getRequirementManagerDetails(crn, eventId)
+            ReferralEntitySourcedFrom.LICENCE_CONDITION -> nDeliusIntegrationApiClient.getLicenceConditionManagerDetails(crn, eventId)
+          }
+          when (response) {
+            is ClientResult.Success -> response.body.manager
+            is ClientResult.Failure -> response.throwException()
+          }
+        } catch (ex: Exception) {
+          log.warn("Failed to fetch the requirement or licence condition manager for referral ${referral.id}, using the probation practitioner's location instead: ${ex.message}")
+          null
+        }
+      } else {
+        null
+      }
+      val managerInDifferentRegion = requirementOrLicenceConditionManager?.takeIf { it.region.code != personalDetails.region.code }
+
       val referralReportingLocation = ReferralReportingLocationEntity(
         referral = referral,
-        pduName = personalDetails.probationDeliveryUnit.description,
-        reportingTeam = personalDetails.team.description,
-        regionName = personalDetails.region.description,
+        pduName = managerInDifferentRegion?.probationDeliveryUnit?.description ?: personalDetails.probationDeliveryUnit.description,
+        reportingTeam = managerInDifferentRegion?.team?.description ?: personalDetails.team.description,
+        regionName = managerInDifferentRegion?.region?.description ?: personalDetails.region.description,
       )
       referralReportingLocationRepository.save(referralReportingLocation)
       referralEntity.referralReportingLocation = referralReportingLocation
@@ -625,7 +676,7 @@ class ReferralService(
       )
     }
 
-    var message = "${referral.personName}'s referral status is now ${
+    var message = "${referral.personForename} ${referral.personSurname}'s referral status is now ${
       ReferralStatusUtils.formatStatus(incomingReferralStatusDescription.referralStatusType.displayName)
     }."
     val activeGroupMembership = programmeGroupMembershipService.getCurrentlyAllocatedGroup(referral)
@@ -641,7 +692,7 @@ class ReferralService(
       )
       if (incomingReferralStatusDescription.referralStatusType.displayName != "Programme complete") {
         message =
-          "${referral.personName}'s referral status is now ${
+          "${referral.personForename} ${referral.personSurname}'s referral status is now ${
             ReferralStatusUtils.formatStatus(
               incomingReferralStatusDescription.referralStatusType.displayName,
             )
@@ -686,26 +737,32 @@ class ReferralService(
   private fun updateReferralDetails(
     referral: ReferralEntity,
     personalDetails: NDeliusPersonalDetails,
+    requirementOrLicenceConditionManager: RequirementOrLicenceConditionManager?,
     sentenceEndDateDetails: SentenceEndDateDetails?,
   ) {
+    // Only use the manager's location if they're in a different region to the probation practitioner
+    val managerInDifferentRegion = requirementOrLicenceConditionManager?.takeIf { it.region.code != personalDetails.region.code }
+    val pduDescription = managerInDifferentRegion?.probationDeliveryUnit?.description ?: personalDetails.probationDeliveryUnit.description
+    val teamDescription = managerInDifferentRegion?.team?.description ?: personalDetails.team.description
+    val regionDescription = managerInDifferentRegion?.region?.description ?: personalDetails.region.description
+
     // If there is already a row in the db then update it otherwise create a new one
     val referralReportingLocation = referralReportingLocationRepository.findByReferralId(referral.id)
       ?.apply {
-        pduName = personalDetails.probationDeliveryUnit.description
-        reportingTeam = personalDetails.team.description
-        regionName = personalDetails.region.description
+        pduName = pduDescription
+        reportingTeam = teamDescription
+        regionName = regionDescription
       }
       ?: ReferralReportingLocationEntity(
         referral = referral,
-        pduName = personalDetails.probationDeliveryUnit.description,
-        reportingTeam = personalDetails.team.description,
-        regionName = personalDetails.region.description,
+        pduName = pduDescription,
+        reportingTeam = teamDescription,
+        regionName = regionDescription,
       )
 
     val savedEntity = referralReportingLocationRepository.save(referralReportingLocation)
     // Update our referral entity with details fetched from nDelius
     referral.referralReportingLocation = savedEntity
-    referral.personName = personalDetails.name.getNameAsString()
     referral.personForename = personalDetails.name.forename
     referral.personSurname = personalDetails.name.surname
     referral.personMiddleNames = personalDetails.name.middleNames
@@ -753,7 +810,11 @@ class ReferralService(
               sessionName = sessionNameFormatter.format(session, SessionNameContext.AttendanceHistory),
               groupId = membership.programmeGroup.id,
               groupCode = membership.programmeGroup.code,
-              popName = referral.personName,
+              popName = PersonName(
+                forename = referral.personForename,
+                surname = referral.personSurname,
+                middleNames = referral.personMiddleNames,
+              ),
               date = session.startsAt.format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
               unformattedDate = session.startsAt,
               time = formatTimeOfSession(session.startsAt.toLocalTime(), session.endsAt.toLocalTime()),
@@ -776,7 +837,11 @@ class ReferralService(
       .sortedBy { it.unformattedDate }
 
     return AttendanceHistoryResponse(
-      popName = referral.personName,
+      popName = PersonName(
+        forename = referral.personForename,
+        surname = referral.personSurname,
+        middleNames = referral.personMiddleNames,
+      ),
       currentlyAllocatedGroupCode = currentMembership?.programmeGroup?.code,
       currentlyAllocatedGroupId = currentMembership?.programmeGroup?.id,
       referralCreatedBy = referral.createdBy,
@@ -803,7 +868,13 @@ class ReferralService(
     }
   }
 
-  fun getReferralsByCrn(crn: String): List<ReferralEntity> = referralRepository.findByCrn(crn)
+  fun getReferralsWithStatusHistoryByCrn(crn: String): List<ReferralWithStatusHistory> {
+    val referrals = referralRepository.findByCrn(crn)
+    if (referrals.isEmpty()) {
+      throw NotFoundException("No referrals found for CRN $crn")
+    }
+    return referrals.map { it.toApiWithStatusHistory() }
+  }
 
   private fun getPersonalDetails(crn: String) = when (val result = nDeliusIntegrationApiClient.getPersonalDetails(crn)) {
     is ClientResult.Success -> {

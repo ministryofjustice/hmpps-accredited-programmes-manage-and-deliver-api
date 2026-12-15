@@ -94,11 +94,14 @@ class ReferralServiceTest {
   private val transactionTemplate: TransactionTemplate = mockk()
   private val nDeliusAppointmentRepository: NDeliusAppointmentRepository = mockk()
   private val messageHistoryRepository: MessageHistoryRepository = mockk()
+  private val featureFlagService: FeatureFlagService = mockk()
 
   private lateinit var referralService: ReferralService
 
   @BeforeEach
   fun beforeEach() {
+    every { featureFlagService.isEnabled(any()) } returns false
+
     referralService = ReferralService(
       findAndReferInterventionApiClient = findAndReferInterventionApiClient,
       nDeliusIntegrationApiClient = nDeliusIntegrationApiClient,
@@ -128,6 +131,7 @@ class ReferralServiceTest {
       nDeliusAppointmentRepository = nDeliusAppointmentRepository,
       messageHistoryRepository = messageHistoryRepository,
       userAccessService = userAccessService,
+      featureFlagService = featureFlagService,
     )
   }
 
@@ -769,7 +773,8 @@ class ReferralServiceTest {
   fun `updateStatus should remove from group when transition is not continuing`() {
     // Given
     val referralId = UUID.randomUUID()
-    val referral = ReferralEntityFactory().withId(referralId).withPersonName("John Doe").produce()
+    val referral =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Doe").produce()
     val currentStatus = ReferralStatusDescriptionEntityFactory().withReferralStatusType(SCHEDULED).produce()
     val currentHistory = ReferralStatusHistoryEntityFactory().produce(referral, currentStatus)
     val incomingStatus = ReferralStatusDescriptionEntityFactory().withReferralStatusType(WITHDRAWN).produce()
@@ -905,7 +910,7 @@ class ReferralServiceTest {
 
     // Then
     assertThat(response.referralStatusHistory).isEqualTo(savedHistory.toApi())
-    assertThat(response.message).isEqualTo("${referral.personName}'s referral status is now ${ON_PROGRAMME.displayName}.")
+    assertThat(response.message).isEqualTo("${referral.personForename} ${referral.personSurname}'s referral status is now ${ON_PROGRAMME.displayName}.")
 
     verify {
       referralStatusHistoryRepository.save(
@@ -964,7 +969,8 @@ class ReferralServiceTest {
   fun `updateStatus should NOT include removed from group in message when status is Programme complete`() {
     // Given
     val referralId = UUID.randomUUID()
-    val referral = ReferralEntityFactory().withId(referralId).withPersonName("John Doe").produce()
+    val referral =
+      ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Doe").produce()
     val currentStatus = ReferralStatusDescriptionEntityFactory().withReferralStatusType(SCHEDULED).produce()
     val currentHistory = ReferralStatusHistoryEntityFactory().produce(referral, currentStatus)
     val incomingStatus = ReferralStatusDescriptionEntityFactory().withReferralStatusType(PROGRAMME_COMPLETE).produce()

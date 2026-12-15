@@ -32,36 +32,7 @@ Most software can be installed using [homebrew](https://brew.sh/).
 - **Build**: Gradle
 - **Containerization**: Docker
 
-## Running the application locally
-
-The application comes with a `local` spring profile that includes default settings for running locally. This is not
-necessary when deploying to kubernetes as these values are included in the helm configuration templates -
-e.g. `values-dev.yaml`. This run configuration is included in the
-project [local run configuration](./.run/Local%20-%20Run.run.xml)
-and can be accessed using the run options in the top right of the window in IntelliJ.
-
-There is also a `docker-compose.yml` that can be used to run a local instance of the application in docker and also an
-instance of HMPPS Auth.
-
-Run the following command to pull the relevant dependencies for the project.
-
-```bash
-docker-compose pull
-```
-
-and then the following command to run the containers.
-
-```bash
-docker-compose up
-```
-
-can optionally be run in detached mode in order to retain terminal use
-
-```bash
-docker-compose up -d
-```
-
-### Running the full stack locally (Makefile)
+### Running the application locally
 
 There is a `Makefile` that runs the whole local stack for backend development. It brings up the
 service dependencies (`HMPPS Auth`, Postgres, Localstack and Wiremock) and the UI in docker, while
@@ -123,6 +94,10 @@ Create new connection using local database credentials;
 | Port     | 5432           |
 | Username | admin          |
 | Password | admin_password |
+
+### Connecting to dev/preprod/prod databases
+
+There is a guide available in the following read me [here](./scripts/kubernetes-scripts/README.md)
 
 ### Events
 
@@ -235,7 +210,7 @@ kubernetes environment.
 You can retrieve them with the following:
 
 ```shell
-$ kubectl get secret hmpps-accredited-programmes-manage-and-deliver-api-client-creds -n hmpps-manage-and-deliver-accredited-programmes-dev -o go-template='{{range $k,$v := .data}}{{"### "}}{{$k}}{{"\n"}}{{$v|base64decode}}{{"\n\n"}}{{end}}'
+$ cloud-platform decode-secret -s hmpps-accredited-programmes-manage-and-deliver-api-client-creds -n hmpps-manage-and-deliver-accredited-programmes-dev
 ```
 
 And then using the following values in Postman to retrieve a token:
@@ -329,6 +304,11 @@ Configuration is provided via environment variables and spring configuration fil
 - **SQS**: Queue configuration for domain events
 - **OAuth**: Client credentials for HMPPS Auth integration
 - **API clients**: Configuration for downstream API calls
+
+### Feature flags
+
+Feature flags are served by Flipt from [hmpps-feature-flags](https://github.com/ministryofjustice/hmpps-feature-flags).
+See [How to Add a Feature Flag](./docs/how-to/add-a-feature-flag.md) to add, use, test or remove one.
 
 ### Subject Access Request (SAR) template versioning
 

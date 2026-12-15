@@ -30,36 +30,11 @@ data class ReferralDetails(
   val crn: String,
 
   @field:Schema(
-    example = "John Doe",
     required = true,
     description = "The name of the person associated with this referral.",
   )
-  @get:JsonProperty("_personName", required = true)
-  val _personName: String,
-
-  @field:Schema(
-    example = "John",
-    required = false,
-    description = "The forename of the person being referred.",
-  )
-  @get:JsonProperty("personForename", required = false)
-  val personForename: String? = null,
-
-  @field:Schema(
-    example = "Smith",
-    required = false,
-    description = "The surname of the person being referred.",
-  )
-  @get:JsonProperty("personSurname", required = false)
-  val personSurname: String? = null,
-
-  @field:Schema(
-    example = "William",
-    required = false,
-    description = "The middle names of the person being referred.",
-  )
-  @get:JsonProperty("personMiddleNames", required = false)
-  val personMiddleNames: String? = null,
+  @get:JsonProperty("personName", required = true)
+  val personName: PersonName,
 
   @field:Schema(
     example = "Building Choices",
@@ -183,19 +158,6 @@ data class ReferralDetails(
   @get:JsonProperty("isLAO", required = true)
   val isLAO: Boolean,
 ) {
-  @get:Schema(
-    example = "John Doe",
-    required = true,
-    description = "The name of the person associated with this referral.",
-  )
-  @get:JsonProperty("personName", required = true)
-  val personName: String
-    get() = if (personForename != null && personSurname != null) {
-      listOfNotNull(personForename, personMiddleNames, personSurname).filter { it.isNotBlank() }.joinToString(" ")
-    } else {
-      _personName
-    }
-
   companion object {
     private const val DEFAULT_INTERVENTION_NAME_VALUE = "UNKNOWN_INTERVENTION"
     private const val DEFAULT_STATUS_DESCRIPTION_VALUE = "UNKNOWN_STATUS_DESCRIPTION"
@@ -212,10 +174,11 @@ data class ReferralDetails(
     ): ReferralDetails = ReferralDetails(
       id = referral.id!!,
       crn = referral.crn,
-      _personName = nDeliusPersonalDetails.name.getNameAsString(),
-      personForename = nDeliusPersonalDetails.name.forename,
-      personMiddleNames = nDeliusPersonalDetails.name.middleNames,
-      personSurname = nDeliusPersonalDetails.name.surname,
+      personName = PersonName(
+        forename = nDeliusPersonalDetails.name.forename,
+        middleNames = nDeliusPersonalDetails.name.middleNames,
+        surname = nDeliusPersonalDetails.name.surname,
+      ),
       interventionName = referral.interventionName ?: DEFAULT_INTERVENTION_NAME_VALUE,
       createdAt = referral.createdAt.toLocalDate(),
       dateOfBirth = LocalDate.parse(nDeliusPersonalDetails.dateOfBirth),
@@ -229,8 +192,8 @@ data class ReferralDetails(
         ?: DEFAULT_STATUS_DESCRIPTION_VALUE,
       currentlyAllocatedGroupCode = currentlyAllocatedGroup?.programmeGroup?.code,
       currentlyAllocatedGroupId = currentlyAllocatedGroup?.programmeGroup?.id,
-      pdu = nDeliusPersonalDetails.probationDeliveryUnit.description,
-      reportingTeam = nDeliusPersonalDetails.team.description,
+      pdu = referral.referralReportingLocation?.pduName ?: DEFAULT_VALUE,
+      reportingTeam = referral.referralReportingLocation?.reportingTeam ?: DEFAULT_VALUE,
       isLAO = isLAO,
     )
 
@@ -248,10 +211,11 @@ data class ReferralDetails(
     ): ReferralDetails = ReferralDetails(
       id = referral.id!!,
       crn = referral.crn,
-      _personName = referral.personName,
-      personForename = referral.personForename,
-      personSurname = referral.personSurname,
-      personMiddleNames = referral.personMiddleNames,
+      personName = PersonName(
+        forename = referral.personForename,
+        middleNames = referral.personMiddleNames,
+        surname = referral.personSurname,
+      ),
       interventionName = referral.interventionName ?: DEFAULT_INTERVENTION_NAME_VALUE,
       createdAt = referral.createdAt.toLocalDate(),
       dateOfBirth = referral.dateOfBirth ?: LocalDate.EPOCH,

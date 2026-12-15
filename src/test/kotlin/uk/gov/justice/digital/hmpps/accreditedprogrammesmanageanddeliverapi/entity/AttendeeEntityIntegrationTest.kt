@@ -25,7 +25,7 @@ class AttendeeEntityIntegrationTest : IntegrationTestBase() {
   @Transactional
   fun `should save and retrieve attendee`() {
     // Given
-    val referral = testReferralHelper.createReferral(personName = "Attendee Name")
+    val referral = testReferralHelper.createReferral(personForename = "Attendee", personSurname = "Name")
 
     val template = AccreditedProgrammeTemplateEntityFactory().produce()
     val module = ModuleEntity(
@@ -72,7 +72,8 @@ class AttendeeEntityIntegrationTest : IntegrationTestBase() {
 
     // Then
     assertThat(retrievedAttendee).isNotNull
-    assertThat(retrievedAttendee.personName).isEqualTo("Attendee Name")
+    assertThat(retrievedAttendee.personForename).isEqualTo("Attendee")
+    assertThat(retrievedAttendee.personSurname).isEqualTo("Name")
     assertThat(retrievedAttendee.referral.id).isEqualTo(referral.id)
     assertThat(retrievedAttendee.session.id).isEqualTo(session.id)
 

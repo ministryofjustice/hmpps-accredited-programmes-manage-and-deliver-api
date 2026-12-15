@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.toCurrentGroupDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionAttendanceNDeliusCode
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ModuleSessionTemplateEntityFactory
@@ -38,7 +39,7 @@ class ProgrammeGroupMembershipEntityTest {
         .produce()
 
       // When
-      val result = membership.toCurrentGroupDetails(personName = "John Smith")
+      val result = membership.toCurrentGroupDetails(personName = PersonName(forename = "John", surname = "Smith"))
 
       // Then
       assertThat(result.currentlyAllocatedGroupId).isEqualTo(groupId)
@@ -87,7 +88,7 @@ class ProgrammeGroupMembershipEntityTest {
       membership.attendances = mutableSetOf(attendance)
 
       // When
-      val result = membership.toCurrentGroupDetails(personName = "Alex River")
+      val result = membership.toCurrentGroupDetails(personName = PersonName(forename = "Alex", surname = "River"))
 
       // Then
       assertThat(result.currentlyAllocatedGroupId).isEqualTo(groupId)
@@ -98,7 +99,8 @@ class ProgrammeGroupMembershipEntityTest {
       assertThat(attendanceHistory.sessionId).isEqualTo(sessionId)
       assertThat(attendanceHistory.sessionName).isEqualTo("Session 1: Getting Started")
       assertThat(attendanceHistory.groupCode).isEqualTo(groupCode)
-      assertThat(attendanceHistory.popName).isEqualTo("Alex River")
+      assertThat(attendanceHistory.popName.forename).isEqualTo("Alex")
+      assertThat(attendanceHistory.popName.surname).isEqualTo("River")
       assertThat(attendanceHistory.groupId).isEqualTo(groupId)
       assertThat(attendanceHistory.date).isEqualTo("20 May 2026")
       assertThat(attendanceHistory.unformattedDate).isEqualTo(startsAt)
@@ -144,7 +146,7 @@ class ProgrammeGroupMembershipEntityTest {
 
       // When
       val result = membership.toCurrentGroupDetails(
-        personName = "Jane Doe",
+        personName = PersonName(forename = "Jane", surname = "Doe"),
         sessionAttendances = listOf(customAttendance),
       )
 
@@ -169,7 +171,7 @@ class ProgrammeGroupMembershipEntityTest {
 
       // When
       val result = membership.toCurrentGroupDetails(
-        personName = "John Smith",
+        personName = PersonName(forename = "John", surname = "Smith"),
         sessionAttendances = listOf(attendance),
       )
 
@@ -192,7 +194,7 @@ class ProgrammeGroupMembershipEntityTest {
 
       // When
       val result = membership.toCurrentGroupDetails(
-        personName = "John Smith",
+        personName = PersonName(forename = "John", surname = "Smith"),
         sessionAttendances = listOf(attendance),
       )
 
@@ -216,7 +218,7 @@ class ProgrammeGroupMembershipEntityTest {
 
       // When
       val result = membership.toCurrentGroupDetails(
-        personName = "John Smith",
+        personName = PersonName(forename = "John", surname = "Smith"),
         sessionAttendances = listOf(attendance),
       )
 
@@ -245,7 +247,7 @@ class ProgrammeGroupMembershipEntityTest {
 
       // When
       val result = membership.toCurrentGroupDetails(
-        personName = "John Smith",
+        personName = PersonName(forename = "John", surname = "Smith"),
         sessionAttendances = listOf(attendance),
       )
 

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.OffenceCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CodeDescription
@@ -22,7 +23,6 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.clie
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusCaseRequirementOrLicenceConditionResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.RequirementOrLicenceConditionManager
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.RequirementStaff
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.getNameAsString
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.oasysApi.model.Ldc
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.BusinessException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.NotFoundException
@@ -37,6 +37,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.enti
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.HmppsDomainEventTypes
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.model.SQSMessage
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.FindAndReferReferralDetailsFactory
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.NDeliusCaseRequirementOrLicenceConditionResponseFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.NDeliusPersonalDetailsFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.NDeliusSentenceResponseFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.PniAssessmentFactory
@@ -46,6 +47,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.fact
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralLdcHistoryFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralStatusHistoryEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.FeatureFlag.REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ALLOCATION
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ASSESSMENT
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.ON_PROGRAMME
@@ -173,6 +175,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
           code = "PDU001",
           description = "(Wiremocked) London PDU",
         ),
+        region = CodeDescription(code = "REGION001", description = "Test Region"),
         officeLocations = listOf(
           CodeDescription(code = "OFF001", description = "(Wiremocked) Waterloo Office"),
           CodeDescription(code = "OFF002", description = "(Wiremocked) Victoria Office"),
@@ -195,6 +198,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       assertThat(result.team.description).isEqualTo("(Wiremocked) Community Offender Management Team")
       assertThat(result.probationDeliveryUnit.code).isEqualTo("PDU001")
       assertThat(result.probationDeliveryUnit.description).isEqualTo("(Wiremocked) London PDU")
+      assertThat(result.region.code).isEqualTo("REGION001")
+      assertThat(result.region.description).isEqualTo("Test Region")
       assertThat(result.officeLocations).hasSize(2)
       assertThat(result.officeLocations[0].code).isEqualTo("OFF001")
       assertThat(result.officeLocations[0].description).isEqualTo("(Wiremocked) Waterloo Office")
@@ -227,6 +232,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
           code = "N03UAT",
           description = "Unallocated Level 2(N03)",
         ),
+        region = CodeDescription(code = "N03", description = "(Wiremocked) Wales"),
         officeLocations = listOf(
           CodeDescription(code = "N03ANPS", description = "All Location"),
         ),
@@ -252,6 +258,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       assertThat(result.team.description).isEqualTo("Unallocated Team(N03)")
       assertThat(result.probationDeliveryUnit.code).isEqualTo("N03UAT")
       assertThat(result.probationDeliveryUnit.description).isEqualTo("Unallocated Level 2(N03)")
+      assertThat(result.region.code).isEqualTo("N03")
+      assertThat(result.region.description).isEqualTo("(Wiremocked) Wales")
       assertThat(result.officeLocations).hasSize(1)
       assertThat(result.officeLocations[0].code).isEqualTo("N03ANPS")
       assertThat(result.officeLocations[0].description).isEqualTo("All Location")
@@ -381,7 +389,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
       val theGroup = testGroupHelper.createGroup()
-      val referral = testReferralHelper.createReferral(crn = theCrnNumber, personName = "Alex River")
+      val referral =
+        testReferralHelper.createReferral(crn = theCrnNumber, personForename = "Alex", personSurname = "River")
 
       val referralFromAllocateToGroup =
         membershipService.allocateReferralToGroup(
@@ -425,7 +434,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
       val theGroup = testGroupHelper.createGroup()
-      val referral = testReferralHelper.createReferral(crn = theCrnNumber, personName = "Alex River")
+      val referral =
+        testReferralHelper.createReferral(crn = theCrnNumber, personForename = "Alex", personSurname = "River")
       membershipService.allocateReferralToGroup(referral.id!!, theGroup.id!!, "SYSTEM", "")
 
       val programmeCompleteStatusDescriptionId =
@@ -459,7 +469,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulDeleteAppointmentsResponse()
 
       val theGroup = testGroupHelper.createGroup()
-      val referral = testReferralHelper.createReferral(crn = theCrnNumber, personName = "Alex River")
+      val referral =
+        testReferralHelper.createReferral(crn = theCrnNumber, personForename = "Alex", personSurname = "River")
       membershipService.allocateReferralToGroup(referral.id!!, theGroup.id!!, "SYSTEM", "")
 
       val programmeCompleteStatusDescriptionId =
@@ -522,7 +533,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       val recallStatusDescription =
         referralStatusDescriptionRepository.findByReferralStatusType(RECALL)!!
 
-      val theReferral = testReferralHelper.createReferral(crn = theCrnNumber, personName = "Alex River")
+      val theReferral =
+        testReferralHelper.createReferral(crn = theCrnNumber, personForename = "Alex", personSurname = "River")
 
       membershipService.allocateReferralToGroup(theReferral.id!!, theGroup.id!!, "SYSTEM", "")
 
@@ -557,7 +569,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
       val group = testGroupHelper.createGroup()
-      val referral = testReferralHelper.createReferral(crn = theCrnNumber, personName = "Alex River")
+      val referral =
+        testReferralHelper.createReferral(crn = theCrnNumber, personForename = "Alex", personSurname = "River")
 
       // Allocate to group
       val allocatedReferral = testGroupHelper.allocateToGroup(group, referral)
@@ -627,7 +640,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
       val theGroup = testGroupHelper.createGroup()
-      val referral = testReferralHelper.createReferral(crn = theCrnNumber, personName = "Alex River")
+      val referral =
+        testReferralHelper.createReferral(crn = theCrnNumber, personForename = "Alex", personSurname = "River")
 
       // Allocate to group
       val allocatedReferral = testGroupHelper.allocateToGroup(theGroup, referral)
@@ -919,7 +933,9 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       )
       assertThat(savedReferral.referralLdcHistories.first().hasLdc).isFalse
       assertThat(savedReferral.referralLdcHistories.first().createdBy).isEqualTo("SYSTEM")
-      assertThat(savedReferral.personName).isEqualTo(personalDetails.name.getNameAsString())
+      assertThat(savedReferral.personForename).isEqualTo(personalDetails.name.forename)
+      assertThat(savedReferral.personSurname).isEqualTo(personalDetails.name.surname)
+      assertThat(savedReferral.personMiddleNames).isEqualTo(personalDetails.name.middleNames)
       assertThat(savedReferral.personForename).isNotBlank().isEqualTo(personalDetails.name.forename)
       assertThat(savedReferral.personSurname).isNotBlank().isEqualTo(personalDetails.name.surname)
       assertThat(savedReferral.personMiddleNames).isNotBlank().isEqualTo(personalDetails.name.middleNames)
@@ -958,7 +974,9 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       )
       assertThat(savedReferral.referralLdcHistories.first().hasLdc).isFalse
       assertThat(savedReferral.referralLdcHistories.first().createdBy).isEqualTo("SYSTEM")
-      assertThat(savedReferral.personName).isEqualTo(personalDetails.name.getNameAsString())
+      assertThat(savedReferral.personForename).isEqualTo(personalDetails.name.forename)
+      assertThat(savedReferral.personSurname).isEqualTo(personalDetails.name.surname)
+      assertThat(savedReferral.personMiddleNames).isEqualTo(personalDetails.name.middleNames)
       assertThat(savedReferral.personForename).isNotBlank().isEqualTo(personalDetails.name.forename)
       assertThat(savedReferral.personSurname).isNotBlank().isEqualTo(personalDetails.name.surname)
       assertThat(savedReferral.personMiddleNames).isNotBlank().isEqualTo(personalDetails.name.middleNames)
@@ -967,6 +985,91 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       assertThat(savedReferral.dateOfBirth).isEqualTo(LocalDate.parse("2010-10-01"))
       assertThat(savedReferral.sex).isEqualTo("Male")
       assertThat(savedReferral.sentenceEndDate).isEqualTo(LocalDate.parse("2026-04-26"))
+    }
+
+    @Test
+    fun `createReferral should take the reporting location PDU, team and region from the licence condition manager when the flag is enabled and they're in a different region`() {
+      // Given
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubNotFoundPniResponse(referralDetails.personReference)
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referralDetails.personReference,
+        1,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulLicenceConditionManagerResponse(
+        referralDetails.personReference,
+        referralDetails.sourcedFromReference,
+        NDeliusCaseRequirementOrLicenceConditionResponseFactory()
+          .withPdu("MANAGER_PDU_CODE", "MANAGER_PDU_DESCRIPTION")
+          .withTeam("MANAGER_TEAM_CODE", "MANAGER_TEAM_DESCRIPTION")
+          .withRegion("MANAGER_REGION_CODE", "MANAGER_REGION_DESCRIPTION")
+          .produce(),
+      )
+
+      // When
+      val referral = referralService.createReferral(referralDetails)
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo("MANAGER_PDU_DESCRIPTION")
+      assertThat(reportingLocation.reportingTeam).isEqualTo("MANAGER_TEAM_DESCRIPTION")
+      assertThat(reportingLocation.regionName).isEqualTo("MANAGER_REGION_DESCRIPTION")
+    }
+
+    @Test
+    fun `createReferral should take the reporting location from the probation practitioner when the flag is enabled but the licence condition manager is in the same region`() {
+      // Given
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubNotFoundPniResponse(referralDetails.personReference)
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referralDetails.personReference,
+        1,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulLicenceConditionManagerResponse(
+        referralDetails.personReference,
+        referralDetails.sourcedFromReference,
+        NDeliusCaseRequirementOrLicenceConditionResponseFactory()
+          .withPdu("MANAGER_PDU_CODE", "MANAGER_PDU_DESCRIPTION")
+          .withTeam("MANAGER_TEAM_CODE", "MANAGER_TEAM_DESCRIPTION")
+          .withRegion(personalDetails.region.code, personalDetails.region.description)
+          .produce(),
+      )
+
+      // When
+      val referral = referralService.createReferral(referralDetails)
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo(personalDetails.probationDeliveryUnit.description)
+      assertThat(reportingLocation.reportingTeam).isEqualTo(personalDetails.team.description)
+      assertThat(reportingLocation.regionName).isEqualTo(personalDetails.region.description)
+    }
+
+    @Test
+    fun `createReferral should take the reporting location from the probation practitioner when the flag is enabled but the licence condition can't be found`() {
+      // Given
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubNotFoundPniResponse(referralDetails.personReference)
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referralDetails.personReference,
+        1,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubNotFoundLicenceConditionManagerResponse(
+        referralDetails.personReference,
+        referralDetails.sourcedFromReference,
+      )
+
+      // When
+      val referral = referralService.createReferral(referralDetails)
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo(personalDetails.probationDeliveryUnit.description)
+      assertThat(reportingLocation.reportingTeam).isEqualTo(personalDetails.team.description)
+      assertThat(reportingLocation.regionName).isEqualTo(personalDetails.region.description)
     }
   }
 
@@ -999,10 +1102,9 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
       assertThat(referralDetails.id).isEqualTo(referral.id!!)
       assertThat(referralDetails.crn).isEqualTo(referral.crn)
-      assertThat(referralDetails.personName).isEqualTo(name.getNameAsString())
-      assertThat(referralDetails.personForename).isNotBlank().isEqualTo(name.forename)
-      assertThat(referralDetails.personSurname).isNotBlank().isEqualTo(name.surname)
-      assertThat(referralDetails.personMiddleNames).isNotBlank().isEqualTo(name.middleNames)
+      assertThat(referralDetails.personName.forename).isNotBlank().isEqualTo(name.forename)
+      assertThat(referralDetails.personName.surname).isNotBlank().isEqualTo(name.surname)
+      assertThat(referralDetails.personName.middleNames).isNotBlank().isEqualTo(name.middleNames)
       assertThat(referralDetails.interventionName).isEqualTo(referral.interventionName)
       assertThat(referralDetails.createdAt).isEqualTo(referral.createdAt.toLocalDate())
       assertThat(referralDetails.dateOfBirth).isEqualTo(dateOfBirth)
@@ -1073,6 +1175,169 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `refreshPersonalDetailsForReferral takes the reporting location PDU, team and region from the requirement manager when the flag is enabled and they're in a different region`() = runTest {
+      // Given
+      val referral = testReferralHelper.createReferral(
+        sourcedFrom = ReferralEntitySourcedFrom.REQUIREMENT,
+        reportingTeam = "OLD_TEAM",
+        reportingPdu = "OLD_PDU",
+        regionName = "OLD_REGION",
+      )
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
+      nDeliusApiStubs.stubPersonalDetailsResponse(
+        NDeliusPersonalDetailsFactory()
+          .withTeam(CodeDescription("PP_TEAM_CODE", "PP_TEAM_DESCRIPTION"))
+          .withProbationDeliveryUnit(CodeDescription("PP_PDU_CODE", "PP_PDU_DESCRIPTION"))
+          .withRegion(CodeDescription("PP_REGION_CODE", "PP_REGION_DESCRIPTION"))
+          .produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulRequirementManagerResponse(
+        referral.crn,
+        referral.eventId!!,
+        NDeliusCaseRequirementOrLicenceConditionResponseFactory()
+          .withPdu("MANAGER_PDU_CODE", "MANAGER_PDU_DESCRIPTION")
+          .withTeam("MANAGER_TEAM_CODE", "MANAGER_TEAM_DESCRIPTION")
+          .withRegion("MANAGER_REGION_CODE", "MANAGER_REGION_DESCRIPTION")
+          .produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referral.crn,
+        referral.eventNumber,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubAccessCheck(granted = true, referral.crn)
+
+      // When
+      val referralDetails = referralService.refreshPersonalDetailsForReferral(referral.id!!)!!
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo("MANAGER_PDU_DESCRIPTION")
+      assertThat(reportingLocation.reportingTeam).isEqualTo("MANAGER_TEAM_DESCRIPTION")
+      assertThat(reportingLocation.regionName).isEqualTo("MANAGER_REGION_DESCRIPTION")
+      assertThat(referralDetails.pdu).isEqualTo("MANAGER_PDU_DESCRIPTION")
+      assertThat(referralDetails.reportingTeam).isEqualTo("MANAGER_TEAM_DESCRIPTION")
+    }
+
+    @Test
+    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the flag is enabled but the requirement manager is in the same region`() = runTest {
+      // Given
+      val referral = testReferralHelper.createReferral(
+        sourcedFrom = ReferralEntitySourcedFrom.REQUIREMENT,
+        reportingTeam = "OLD_TEAM",
+        reportingPdu = "OLD_PDU",
+        regionName = "OLD_REGION",
+      )
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
+      nDeliusApiStubs.stubPersonalDetailsResponse(
+        NDeliusPersonalDetailsFactory()
+          .withTeam(CodeDescription("PP_TEAM_CODE", "PP_TEAM_DESCRIPTION"))
+          .withProbationDeliveryUnit(CodeDescription("PP_PDU_CODE", "PP_PDU_DESCRIPTION"))
+          .withRegion(CodeDescription("SAME_REGION_CODE", "PP_REGION_DESCRIPTION"))
+          .produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulRequirementManagerResponse(
+        referral.crn,
+        referral.eventId!!,
+        NDeliusCaseRequirementOrLicenceConditionResponseFactory()
+          .withPdu("MANAGER_PDU_CODE", "MANAGER_PDU_DESCRIPTION")
+          .withTeam("MANAGER_TEAM_CODE", "MANAGER_TEAM_DESCRIPTION")
+          .withRegion("SAME_REGION_CODE", "MANAGER_REGION_DESCRIPTION")
+          .produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referral.crn,
+        referral.eventNumber,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubAccessCheck(granted = true, referral.crn)
+
+      // When
+      val referralDetails = referralService.refreshPersonalDetailsForReferral(referral.id!!)!!
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo("PP_PDU_DESCRIPTION")
+      assertThat(reportingLocation.reportingTeam).isEqualTo("PP_TEAM_DESCRIPTION")
+      assertThat(reportingLocation.regionName).isEqualTo("PP_REGION_DESCRIPTION")
+      assertThat(referralDetails.pdu).isEqualTo("PP_PDU_DESCRIPTION")
+      assertThat(referralDetails.reportingTeam).isEqualTo("PP_TEAM_DESCRIPTION")
+    }
+
+    @Test
+    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the flag is enabled but the requirement can't be found`() = runTest {
+      // Given
+      val referral = testReferralHelper.createReferral(
+        sourcedFrom = ReferralEntitySourcedFrom.REQUIREMENT,
+        reportingTeam = "OLD_TEAM",
+        reportingPdu = "OLD_PDU",
+        regionName = "OLD_REGION",
+      )
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
+      nDeliusApiStubs.stubPersonalDetailsResponse(
+        NDeliusPersonalDetailsFactory()
+          .withTeam(CodeDescription("PP_TEAM_CODE", "PP_TEAM_DESCRIPTION"))
+          .withProbationDeliveryUnit(CodeDescription("PP_PDU_CODE", "PP_PDU_DESCRIPTION"))
+          .withRegion(CodeDescription("PP_REGION_CODE", "PP_REGION_DESCRIPTION"))
+          .produce(),
+      )
+      nDeliusApiStubs.stubNotFoundRequirementManagerResponse(referral.crn, referral.eventId!!)
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referral.crn,
+        referral.eventNumber,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubAccessCheck(granted = true, referral.crn)
+
+      // When
+      val referralDetails = referralService.refreshPersonalDetailsForReferral(referral.id!!)!!
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo("PP_PDU_DESCRIPTION")
+      assertThat(reportingLocation.reportingTeam).isEqualTo("PP_TEAM_DESCRIPTION")
+      assertThat(reportingLocation.regionName).isEqualTo("PP_REGION_DESCRIPTION")
+      assertThat(referralDetails.pdu).isEqualTo("PP_PDU_DESCRIPTION")
+      assertThat(referralDetails.reportingTeam).isEqualTo("PP_TEAM_DESCRIPTION")
+    }
+
+    @Test
+    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the flag is enabled but the referral has no sourcedFrom`() = runTest {
+      // Given
+      val referral = ReferralEntityFactory().withSourcedFrom(null).produce()
+      testDataGenerator.createReferralWithStatusHistory(referral)
+      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
+      oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
+      nDeliusApiStubs.stubPersonalDetailsResponse(
+        NDeliusPersonalDetailsFactory()
+          .withTeam(CodeDescription("PP_TEAM_CODE", "PP_TEAM_DESCRIPTION"))
+          .withProbationDeliveryUnit(CodeDescription("PP_PDU_CODE", "PP_PDU_DESCRIPTION"))
+          .withRegion(CodeDescription("PP_REGION_CODE", "PP_REGION_DESCRIPTION"))
+          .produce(),
+      )
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referral.crn,
+        referral.eventNumber,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+      nDeliusApiStubs.stubAccessCheck(granted = true, referral.crn)
+
+      // When
+      val referralDetails = referralService.refreshPersonalDetailsForReferral(referral.id!!)!!
+
+      // Then
+      val reportingLocation = reportingLocationRepository.findByReferralId(referral.id)!!
+      assertThat(reportingLocation.pduName).isEqualTo("PP_PDU_DESCRIPTION")
+      assertThat(reportingLocation.reportingTeam).isEqualTo("PP_TEAM_DESCRIPTION")
+      assertThat(reportingLocation.regionName).isEqualTo("PP_REGION_DESCRIPTION")
+      assertThat(referralDetails.pdu).isEqualTo("PP_PDU_DESCRIPTION")
+      assertThat(referralDetails.reportingTeam).isEqualTo("PP_TEAM_DESCRIPTION")
+    }
+
+    @Test
     fun `retrieve referralDetails gracefully when OASys PNI returns 503`() = runTest {
       val referral = ReferralEntityFactory().produce()
       val name = randomFullName()
@@ -1097,10 +1362,9 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
       assertThat(referralDetails.id).isEqualTo(referral.id!!)
       assertThat(referralDetails.crn).isEqualTo(referral.crn)
-      assertThat(referralDetails.personName).isEqualTo(name.getNameAsString())
-      assertThat(referralDetails.personForename).isNotBlank().isEqualTo(name.forename)
-      assertThat(referralDetails.personSurname).isNotBlank().isEqualTo(name.surname)
-      assertThat(referralDetails.personMiddleNames).isNotBlank().isEqualTo(name.middleNames)
+      assertThat(referralDetails.personName.forename).isNotBlank().isEqualTo(name.forename)
+      assertThat(referralDetails.personName.surname).isNotBlank().isEqualTo(name.surname)
+      assertThat(referralDetails.personName.middleNames).isNotBlank().isEqualTo(name.middleNames)
       assertThat(referralDetails.hasLdc).isFalse()
       assertThat(referralDetails.cohort).isEqualTo(OffenceCohort.GENERAL_OFFENCE)
       assertThat(referralDetails.isLAO).isFalse()
@@ -1109,7 +1373,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     @Test
     fun `retrieve referralDetails gracefully when nDelius personal details returns 503`() = runTest {
       // Given
-      val referral = ReferralEntityFactory().produce()
+      val referral = ReferralEntityFactory().withPersonMiddleNames("The-middle-name").produce()
       testDataGenerator.createReferralWithStatusHistory(referral)
       oasysApiStubs.stubServiceUnavailablePniResponse(referral.crn)
       nDeliusApiStubs.stubServiceUnavailablePersonalDetailsResponse(referral.crn)
@@ -1128,10 +1392,9 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       // Page should still load with stored data — no 500 error
       assertThat(referralDetails.id).isEqualTo(referral.id!!)
       assertThat(referralDetails.crn).isEqualTo(referral.crn)
-      assertThat(referralDetails.personName).isEqualTo("${referral.personForename} ${referral.personMiddleNames} ${referral.personSurname}")
-      assertThat(referralDetails.personForename).isNotBlank().isEqualTo(referral.personForename)
-      assertThat(referralDetails.personSurname).isNotBlank().isEqualTo(referral.personSurname)
-      assertThat(referralDetails.personMiddleNames).isNotBlank().isEqualTo(referral.personMiddleNames)
+      assertThat(referralDetails.personName.forename).isNotBlank().isEqualTo(referral.personForename)
+      assertThat(referralDetails.personName.surname).isNotBlank().isEqualTo(referral.personSurname)
+      assertThat(referralDetails.personName.middleNames).isNotBlank().isEqualTo(referral.personMiddleNames)
       assertThat(referralDetails.isLAO).isFalse()
     }
 
@@ -1316,10 +1579,9 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
       // Verify OASys was only called once (cached on second call)
       oasysApiStubs.verifyPniCallCount(referral.crn, 1)
-      assertThat(referralDetails.personName).isEqualTo(name.getNameAsString())
-      assertThat(referralDetails.personForename).isNotBlank().isEqualTo(name.forename)
-      assertThat(referralDetails.personSurname).isNotBlank().isEqualTo(name.surname)
-      assertThat(referralDetails.personMiddleNames).isNotBlank().isEqualTo(name.middleNames)
+      assertThat(referralDetails.personName.forename).isNotBlank().isEqualTo(name.forename)
+      assertThat(referralDetails.personName.surname).isNotBlank().isEqualTo(name.surname)
+      assertThat(referralDetails.personName.middleNames).isNotBlank().isEqualTo(name.middleNames)
     }
   }
 }

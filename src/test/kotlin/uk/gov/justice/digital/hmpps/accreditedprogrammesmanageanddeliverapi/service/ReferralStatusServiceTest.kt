@@ -86,7 +86,7 @@ class ReferralStatusServiceTest {
     fun `should return status transitions without current group details when referral is not in a group`() {
       // Given
       val referralId = UUID.randomUUID()
-      val referral = ReferralEntityFactory().withId(referralId).withPersonName("Alex River").produce()
+      val referral = ReferralEntityFactory().withId(referralId).withPersonForename("Alex").withPersonSurname("River").produce()
 
       val currentStatusDescription = ReferralStatusDescriptionEntityFactory()
         .withReferralStatusType(AWAITING_ASSESSMENT)
@@ -206,7 +206,8 @@ class ReferralStatusServiceTest {
 
       val referral = ReferralEntityFactory()
         .withId(referralId)
-        .withPersonName("Alex River")
+        .withPersonForename("Alex")
+        .withPersonSurname("River")
         .produce()
 
       val currentStatusDescription = ReferralStatusDescriptionEntityFactory().produce()
@@ -302,7 +303,8 @@ class ReferralStatusServiceTest {
       val sessionHistory = groupDetails.attendanceHistories.first()
       assertThat(sessionHistory.sessionId).isEqualTo(preGroupSession.id)
       assertThat(sessionHistory.sessionName).isEqualTo("Pre-group 1: Introduction")
-      assertThat(sessionHistory.popName).isEqualTo("Alex River")
+      assertThat(sessionHistory.popName.forename).isEqualTo("Alex")
+      assertThat(sessionHistory.popName.surname).isEqualTo("River")
       assertThat(sessionHistory.groupCode).isEqualTo(groupCode)
       assertThat(sessionHistory.groupId).isEqualTo(groupId)
       assertThat(sessionHistory.attendanceStatus).isEqualTo("Attended - Complied")

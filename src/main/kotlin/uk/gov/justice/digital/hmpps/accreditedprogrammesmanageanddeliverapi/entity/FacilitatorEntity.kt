@@ -19,20 +19,16 @@ class FacilitatorEntity(
   var id: UUID? = null,
 
   @NotNull
-  @Column(name = "person_name")
-  var personName: String,
+  @Column(name = "person_forename", nullable = false)
+  var personForename: String,
 
-  @param:Nullable
-  @Column(name = "person_forename")
-  var personForename: String? = null,
-
-  @param:Nullable
+  @Nullable
   @Column(name = "person_middle_names")
   var personMiddleNames: String? = null,
 
-  @param:Nullable
-  @Column(name = "person_surname")
-  var personSurname: String? = null,
+  @NotNull
+  @Column(name = "person_surname", nullable = false)
+  var personSurname: String,
 
   @NotNull
   @Column(name = "ndelius_person_code")
@@ -48,7 +44,6 @@ class FacilitatorEntity(
 )
 
 fun CreateGroupTeamMember.toFacilitatorEntity(): FacilitatorEntity = FacilitatorEntity(
-  personName = facilitator,
   personForename = facilitatorForename,
   personMiddleNames = facilitatorMiddleNames,
   personSurname = facilitatorSurname,

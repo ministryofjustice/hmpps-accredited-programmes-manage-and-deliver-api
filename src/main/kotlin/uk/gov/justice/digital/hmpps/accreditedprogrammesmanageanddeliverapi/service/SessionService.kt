@@ -8,6 +8,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.EditSessionDetails
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.RescheduleSessionDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.Session
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.attendance.SessionAttendance
@@ -93,9 +94,9 @@ class SessionService(
   private val clock: Clock,
   private val userAccessService: UserAccessService,
   private val nDeliusAppointmentRepository: NDeliusAppointmentRepository,
-  private val programmeGroupRepository: ProgrammeGroupRepository,
   @Lazy private val referralService: ReferralService,
   private val referralStatusDescriptionRepository: ReferralStatusDescriptionRepository,
+  private val programmeGroupRepository: ProgrammeGroupRepository,
 ) {
   companion object {
     private val log = LoggerFactory.getLogger(this::class.java)
@@ -419,7 +420,7 @@ class SessionService(
         val referral = referralRepository.findById(referralId).orElseThrow {
           NotFoundException("Referral not found with id: $referralId")
         }
-        referral.personName
+        "${referral.personForename} ${referral.personSurname}"
       }
 
     var removedNames = emptyList<String>()
@@ -429,7 +430,7 @@ class SessionService(
     if (!session.startsAt.isBefore(LocalDateTime.now(clock))) {
       removedNames = session.attendees
         .filter { it.referralId in removedReferralIds }
-        .map { it.personName }
+        .map { "${it.personForename} ${it.personSurname}" }
 
       nDeliusAppointmentsToRemove = session.ndeliusAppointments
         .filter { it.referral.id in removedReferralIds }
@@ -566,6 +567,42 @@ class SessionService(
     }
 
     // If this is a post-programme review session, check if completion events should be published.
+    val isPostProgrammeReviewSession =
+      session.moduleSessionTemplate.module.isPostProgrammeModule() && !session.isPlaceholder
+    if (isPostProgrammeReviewSession) {
+      changedAttendees.forEach { attendee ->
+        try {
+          referralStatusService.checkAndPublishCompletionEvent(attendee.referralId)
+        } catch (e: Exception) {
+          log.error("Failed to check and publish completion event for referral with id: ${attendee.referralId}", e)
+        }
+      }
+    }
+
+    // If this is a pre-group one-to-one session, check if the programme started event should be published.
+    val isPreGroupOneToOneSession =
+      session.moduleSessionTemplate.module.isPreGroupModule() && !session.isPlaceholder
+    if (isPreGroupOneToOneSession) {
+      changedAttendees.forEach { attendee ->
+        try {
+          referralStatusService.checkAndPublishProgrammeStartedEvent(attendee.referralId)
+        } catch (e: Exception) {
+          log.error("Failed to check and publish programme started event for referral with id: ${attendee.referralId}", e)
+        }
+      }
+    }
+
+    changedAttendees.firstOrNull()?.let { attendee ->
+      val referral = referralRepository.findByIdOrNull(attendee.referralId)
+      telemetryService.logToAppInsights(
+        referralEntity = referral,
+        eventName = "Session.create-attendance.success",
+        activityType = RECORD_ATTENDANCE.name,
+        toReferralStatusId = null,
+        appliedBy = null,
+      )
+    }
+
     publishCompletionEvent(session = session, changedAttendees = changedAttendees)
     logCreateAttendance(changedAttendees = changedAttendees)
     updateReferralStatusToOnProgramme(
@@ -611,7 +648,11 @@ class SessionService(
 
         SessionAttendancePerson(
           referralId = attendee.referralId,
-          name = attendee.personName,
+          name = PersonName(
+            forename = attendee.personForename,
+            surname = attendee.personSurname,
+            middleNames = attendee.personMiddleNames,
+          ),
           crn = attendee.referral.crn,
           attendance = latestAttendance?.let(::getSessionAttendance),
           options = outcomeOptions,
@@ -633,14 +674,19 @@ class SessionService(
       NotFoundException("Referral with id $referralId not found.")
     }
 
-    val popName = referral.personName
+    val personName = PersonName(
+      forename = referral.personForename,
+      surname = referral.personSurname,
+      middleNames = referral.personMiddleNames,
+    )
+    val popName = "${referral.personForename} ${referral.personSurname}"
     val pageTitle = sessionNameFormatter.format(session, SessionNameContext.SessionNotes(popName))
     val outcomeText =
       getAttendanceTextFromOutcome(
         session.attendances.filter { it.groupMembership.referralId == referralId }
           .maxByOrNull { it.createdAt }?.outcomeType,
       )
-    return SessionNotes.from(session, referralId, popName, outcomeText, pageTitle)
+    return SessionNotes.from(session, referralId, personName, outcomeText, pageTitle)
   }
 
   private fun getOptionFromOutcome(outcome: SessionAttendanceNDeliusOutcomeEntity): Option = when (outcome.code) {

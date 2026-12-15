@@ -14,6 +14,7 @@ import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import jakarta.persistence.OrderBy
 import jakarta.persistence.Table
+import jakarta.persistence.Transient
 import jakarta.validation.constraints.NotNull
 import org.springframework.data.annotation.CreatedBy
 import org.springframework.data.annotation.CreatedDate
@@ -35,20 +36,17 @@ class ReferralEntity(
   @Column(name = "id")
   var id: UUID? = null,
 
-  @Column(name = "person_name")
-  var personName: String,
-
-  @Nullable
-  @Column(name = "person_forename")
-  var personForename: String? = null,
+  @NotNull
+  @Column(name = "person_forename", nullable = false)
+  var personForename: String,
 
   @Nullable
   @Column(name = "person_middle_names")
   var personMiddleNames: String? = null,
 
-  @Nullable
-  @Column(name = "person_surname")
-  var personSurname: String? = null,
+  @NotNull
+  @Column(name = "person_surname", nullable = false)
+  var personSurname: String,
 
   @NotNull
   @Column(name = "crn")
@@ -86,34 +84,34 @@ class ReferralEntity(
   var statusHistories: MutableList<ReferralStatusHistoryEntity> = mutableListOf(),
 
   @Nullable
-  @Column("sourced_from")
+  @Column(name = "sourced_from")
   @Enumerated(EnumType.STRING)
   var sourcedFrom: ReferralEntitySourcedFrom? = null,
 
   //  This is an alias to the sourced_from_id, i.e. the Requirement or Licence ID
   @Nullable
-  @Column("event_id")
+  @Column(name = "event_id")
   var eventId: String? = null,
 
   //  The Delius event number representing a specific court case event
   @Nullable
-  @Column("event_number")
+  @Column(name = "event_number")
   var eventNumber: Int? = null,
 
   @Nullable
-  @Column("sentence_end_date")
+  @Column(name = "sentence_end_date")
   var sentenceEndDate: LocalDate? = null,
 
   @Nullable
-  @Column("licence_expiry_date")
+  @Column(name = "licence_expiry_date")
   var licenceExpiryDate: LocalDate? = null,
 
   @Nullable
-  @Column("sex")
+  @Column(name = "sex")
   var sex: String? = null,
 
   @Nullable
-  @Column("date_of_birth")
+  @Column(name = "date_of_birth")
   var dateOfBirth: LocalDate? = null,
 
   @Nullable
@@ -181,7 +179,17 @@ class ReferralEntity(
   @Column(name = "updated_at")
   @LastModifiedDate
   var updatedAt: LocalDateTime = LocalDateTime.now(),
-)
+
+  // The date and time of the first attended pre-group one-to-one session, used as the Actual Start Date
+  // for the requirement/licence condition in nDelius. Set once and never overwritten.
+  @Nullable
+  @Column(name = "actual_start_date")
+  var actualStartDate: LocalDateTime? = null,
+) {
+  @get:Transient
+  val personName: String
+    get() = listOfNotNull(personForename, personMiddleNames, personSurname).filter { it.isNotBlank() }.joinToString(" ")
+}
 
 enum class ReferralEntitySourcedFrom(val displayName: String) {
   REQUIREMENT("Requirement"),

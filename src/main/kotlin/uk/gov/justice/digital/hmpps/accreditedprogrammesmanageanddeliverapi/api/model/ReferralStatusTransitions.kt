@@ -121,7 +121,7 @@ data class CurrentGroupDetails(
 )
 
 fun ProgrammeGroupMembershipEntity.toCurrentGroupDetails(
-  personName: String,
+  personName: PersonName,
   sessionAttendances: List<SessionAttendanceEntity>? = null,
 ) = CurrentGroupDetails(
   currentlyAllocatedGroupCode = groupCode,

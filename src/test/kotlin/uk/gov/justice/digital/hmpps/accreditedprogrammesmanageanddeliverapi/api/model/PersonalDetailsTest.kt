@@ -16,10 +16,12 @@ class PersonalDetailsTest {
       .produce()
 
     // When
-    val result = personalDetails.name
+    val result = personalDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John William Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.middleNames).isEqualTo("William")
+    assertThat(result.forename).isEqualTo("John")
   }
 
   @Test
@@ -32,10 +34,12 @@ class PersonalDetailsTest {
       .produce()
 
     // When
-    val result = personalDetails.name
+    val result = personalDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.middleNames).isNull()
+    assertThat(result.forename).isEqualTo("John")
   }
 
   @Test
@@ -48,41 +52,9 @@ class PersonalDetailsTest {
       .produce()
 
     // When
-    val result = personalDetails.name
-
-    assertThat(result).isEqualTo("John Smith")
-  }
-
-  @Test
-  fun `name returns original name when forename is null`() {
-    // Given
-    val personalDetails = PersonalDetailsFactory()
-      .withName("Original Name")
-      .withPersonForename(null)
-      .withPersonSurname("Smith")
-      .withPersonMiddleNames("William")
-      .produce()
-
-    // When
-    val result = personalDetails.name
-
-    // Then
-    assertThat(result).isEqualTo("Original Name")
-  }
-
-  @Test
-  fun `name returns original name when surname is null`() {
-    // Given
-    val personalDetails = PersonalDetailsFactory()
-      .withName("Original Name")
-      .withPersonForename("John")
-      .withPersonSurname(null)
-      .withPersonMiddleNames("William")
-      .produce()
-
-    // When
-    val result = personalDetails.name
-
-    assertThat(result).isEqualTo("Original Name")
+    val result = personalDetails.personName
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.middleNames).isEqualTo(" ")
+    assertThat(result.forename).isEqualTo("John")
   }
 }

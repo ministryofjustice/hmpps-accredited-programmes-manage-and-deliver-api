@@ -33,7 +33,7 @@ class ReportingGroupSizeEntity(
   var createdAt: LocalDateTime,
 
   @NotNull
-  @Column("sex")
+  @Column(name = "sex")
   @Enumerated(EnumType.STRING)
   var sex: ProgrammeGroupSexEnum,
 
