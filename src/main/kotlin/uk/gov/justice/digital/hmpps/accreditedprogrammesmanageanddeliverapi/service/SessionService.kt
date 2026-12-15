@@ -8,6 +8,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.EditSessionDetails
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.RescheduleSessionDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.Session
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.attendance.SessionAttendance
@@ -93,9 +94,9 @@ class SessionService(
   private val clock: Clock,
   private val userAccessService: UserAccessService,
   private val nDeliusAppointmentRepository: NDeliusAppointmentRepository,
-  private val programmeGroupRepository: ProgrammeGroupRepository,
   @Lazy private val referralService: ReferralService,
   private val referralStatusDescriptionRepository: ReferralStatusDescriptionRepository,
+  private val programmeGroupRepository: ProgrammeGroupRepository,
 ) {
   companion object {
     private val log = LoggerFactory.getLogger(this::class.java)
@@ -419,7 +420,7 @@ class SessionService(
         val referral = referralRepository.findById(referralId).orElseThrow {
           NotFoundException("Referral not found with id: $referralId")
         }
-        referral.personName
+        "${referral.personForename} ${referral.personSurname}"
       }
 
     var removedNames = emptyList<String>()
@@ -429,7 +430,7 @@ class SessionService(
     if (!session.startsAt.isBefore(LocalDateTime.now(clock))) {
       removedNames = session.attendees
         .filter { it.referralId in removedReferralIds }
-        .map { it.personName }
+        .map { "${it.personForename} ${it.personSurname}" }
 
       nDeliusAppointmentsToRemove = session.ndeliusAppointments
         .filter { it.referral.id in removedReferralIds }
@@ -566,13 +567,6 @@ class SessionService(
     }
 
     // If this is a post-programme review session, check if completion events should be published.
-    publishCompletionEvent(session = session, changedAttendees = changedAttendees)
-    logCreateAttendance(changedAttendees = changedAttendees)
-    updateReferralStatusToOnProgramme(
-      session = session,
-      changedAttendees = changedAttendees,
-      username = createdByUsername,
-    )
     val isPostProgrammeReviewSession =
       session.moduleSessionTemplate.module.isPostProgrammeModule() && !session.isPlaceholder
     if (isPostProgrammeReviewSession) {
@@ -612,6 +606,13 @@ class SessionService(
       )
     }
 
+    publishCompletionEvent(session = session, changedAttendees = changedAttendees)
+    logCreateAttendance(changedAttendees = changedAttendees)
+    updateReferralStatusToOnProgramme(
+      session = session,
+      changedAttendees = changedAttendees,
+      username = createdByUsername,
+    )
     sessionAttendance.responseMessage = "Attendance saved for session $sessionId"
 
     return sessionAttendance
@@ -650,7 +651,11 @@ class SessionService(
 
         SessionAttendancePerson(
           referralId = attendee.referralId,
-          name = attendee.personName,
+          name = PersonName(
+            forename = attendee.personForename,
+            surname = attendee.personSurname,
+            middleNames = attendee.personMiddleNames,
+          ),
           crn = attendee.referral.crn,
           attendance = latestAttendance?.let(::getSessionAttendance),
           options = outcomeOptions,
@@ -672,14 +677,19 @@ class SessionService(
       NotFoundException("Referral with id $referralId not found.")
     }
 
-    val popName = referral.personName
+    val personName = PersonName(
+      forename = referral.personForename,
+      surname = referral.personSurname,
+      middleNames = referral.personMiddleNames,
+    )
+    val popName = "${referral.personForename} ${referral.personSurname}"
     val pageTitle = sessionNameFormatter.format(session, SessionNameContext.SessionNotes(popName))
     val outcomeText =
       getAttendanceTextFromOutcome(
         session.attendances.filter { it.groupMembership.referralId == referralId }
           .maxByOrNull { it.createdAt }?.outcomeType,
       )
-    return SessionNotes.from(session, referralId, popName, outcomeText, pageTitle)
+    return SessionNotes.from(session, referralId, personName, outcomeText, pageTitle)
   }
 
   private fun getOptionFromOutcome(outcome: SessionAttendanceNDeliusOutcomeEntity): Option = when (outcome.code) {
@@ -794,8 +804,10 @@ class SessionService(
       referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)
     changedAttendees.forEach { attendee ->
       if (attendee.outcomeCode != ATTC) return@forEach
-      val referralEntity = referralRepository.findByIdOrNull(attendee.referralId) ?: return@forEach
-      if (referralEntity.statusHistories.firstOrNull()?.referralStatusDescription?.referralStatusType != SCHEDULED) return@forEach
+      val optionalReferralEntity = referralRepository.findById(attendee.referralId)
+      if (!optionalReferralEntity.isPresent) return@forEach
+      val referralEntity = optionalReferralEntity.get()
+      if (referralEntity.statusHistories.first().referralStatusDescription.referralStatusType != SCHEDULED) return@forEach
       log.info(
         "Auto-transitioning referral {} from SCHEDULED to ON_PROGRAMME after Pre-group attendance recorded",
         referralEntity.id,
@@ -804,6 +816,7 @@ class SessionService(
         referral = referralEntity,
         referralStatusDescriptionId = referralStatusDescriptionOnProgrammeEntity?.id!!,
         createdBy = username,
+        additionalDetails = attendee.additionalDetails,
       )
     }
   }
@@ -871,7 +884,9 @@ class SessionService(
       when (
         val response =
           nDeliusIntegrationApiClient.updateAppointmentsInDelius(
-            UpdateAppointmentsRequest(updateNonMissingAppointmentRequestList),
+            UpdateAppointmentsRequest(
+              updateNonMissingAppointmentRequestList,
+            ),
           )
       ) {
         is ClientResult.Failure ->

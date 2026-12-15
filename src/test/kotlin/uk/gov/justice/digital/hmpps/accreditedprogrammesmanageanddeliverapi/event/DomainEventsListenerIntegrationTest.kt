@@ -11,10 +11,8 @@ import org.awaitility.kotlin.withPollDelay
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.data.repository.findByIdOrNull
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CodeDescription
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.FullName
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.getNameAsString
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.oasysApi.model.Ldc
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.randomCrn
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.randomNumberAsInt
@@ -22,10 +20,8 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.enti
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.InterventionType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.PersonReferenceType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SettingType
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.HmppsDomainEventTypes.ACP_M_AND_D_FACILITATOR_NAMES_UPDATED
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.model.PersonReference
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.DomainEventsMessageFactory
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.FacilitatorEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.FindAndReferReferralDetailsFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.MessageHistoryEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.NDeliusPersonalDetailsFactory
@@ -33,7 +29,6 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.fact
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralCohortHistoryFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralStatusHistoryEntityFactory
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ndelius.StaffDtoFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.ProgrammeGroupFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.ProgrammeGroupMembershipFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
@@ -404,7 +399,9 @@ class DomainEventsListenerIntegrationTest : IntegrationTestBase() {
       assertThat(it.interventionType).isEqualTo(InterventionType.ACP)
       assertThat(it.sourcedFrom).isEqualTo(ReferralEntitySourcedFrom.LICENCE_CONDITION)
       assertThat(it.eventId).isEqualTo("LIC-12345")
-      assertThat(it.personName).isEqualTo("John Alex Doe")
+      assertThat(it.personForename).isEqualTo("John")
+      assertThat(it.personSurname).isEqualTo("Doe")
+      assertThat(it.personMiddleNames).isEqualTo("Alex")
       assertThat(it.sex).isEqualTo("Male")
       assertThat(it.dateOfBirth).isEqualTo(LocalDate.parse("2000-10-01"))
       assertThat(it.referralReportingLocation!!.reportingTeam).isEqualTo("TEAM_1")
@@ -463,7 +460,9 @@ class DomainEventsListenerIntegrationTest : IntegrationTestBase() {
       assertThat(it.statusHistories.first().referralStatusDescription.referralStatusType).isEqualTo(AWAITING_ASSESSMENT)
       assertThat(it.sourcedFrom).isEqualTo(ReferralEntitySourcedFrom.LICENCE_CONDITION)
       assertThat(it.eventId).isEqualTo("LIC-12345")
-      assertThat(it.personName).isEqualTo("John Alex Doe")
+      assertThat(it.personForename).isEqualTo("John")
+      assertThat(it.personSurname).isEqualTo("Doe")
+      assertThat(it.personMiddleNames).isEqualTo("Alex")
       assertThat(it.sex).isEqualTo("Male")
       assertThat(it.dateOfBirth).isEqualTo(LocalDate.parse("2000-10-01"))
       assertThat(it.referralLdcHistories.first().hasLdc).isTrue
@@ -526,7 +525,9 @@ class DomainEventsListenerIntegrationTest : IntegrationTestBase() {
       assertThat(it.dateOfBirth).isEqualTo(LocalDate.parse("2000-10-01"))
       assertThat(it.referralLdcHistories.first().hasLdc).isFalse()
       assertThat(it.referralLdcHistories.first().createdBy).isEqualTo("SYSTEM")
-      assertThat(it.personName).isEqualTo("John Alex Doe")
+      assertThat(it.personForename).isEqualTo("John")
+      assertThat(it.personSurname).isEqualTo("Doe")
+      assertThat(it.personMiddleNames).isEqualTo("Alex")
       assertThat(it.referralReportingLocation!!.reportingTeam).isEqualTo("TEAM_1")
       assertThat(it.referralReportingLocation!!.pduName).isEqualTo("PDU_1")
       assertThat(it.sentenceEndDate).isEqualTo(LocalDate.parse("2025-10-01"))
@@ -583,7 +584,9 @@ class DomainEventsListenerIntegrationTest : IntegrationTestBase() {
       assertThat(it.dateOfBirth).isEqualTo(LocalDate.parse("2000-10-01"))
       assertThat(it.referralLdcHistories.first().hasLdc).isFalse()
       assertThat(it.referralLdcHistories.first().createdBy).isEqualTo("SYSTEM")
-      assertThat(it.personName).isEqualTo("John Alex Doe")
+      assertThat(it.personForename).isEqualTo("John")
+      assertThat(it.personSurname).isEqualTo("Doe")
+      assertThat(it.personMiddleNames).isEqualTo("Alex")
       assertThat(it.referralReportingLocation!!.reportingTeam).isEqualTo("TEAM_1")
       assertThat(it.referralReportingLocation!!.pduName).isEqualTo("PDU_1")
       assertThat(it.sentenceEndDate).isEqualTo(LocalDate.parse("2025-10-01"))
@@ -817,7 +820,9 @@ class DomainEventsListenerIntegrationTest : IntegrationTestBase() {
     assertThat(result.id).isEqualTo(savedReferral.id)
     assertThat(result.crn).isEqualTo(savedReferral.crn)
     assertThat(result.interventionName).isEqualTo(savedReferral.interventionName)
-    assertThat(result.personName).isEqualTo(nDeliusPersonalDetails.name.getNameAsString())
+    assertThat(result.personForename).isEqualTo(nDeliusPersonalDetails.name.forename)
+    assertThat(result.personSurname).isEqualTo(nDeliusPersonalDetails.name.surname)
+    assertThat(result.personMiddleNames).isEqualTo(nDeliusPersonalDetails.name.middleNames)
     assertThat(result.dateOfBirth).isEqualTo(nDeliusPersonalDetails.dateOfBirth)
     assertThat(result.sex).isEqualTo(nDeliusPersonalDetails.sex.description)
   }
@@ -992,7 +997,9 @@ class DomainEventsListenerIntegrationTest : IntegrationTestBase() {
     assertThat(result.id).isEqualTo(savedReferral.id)
     assertThat(result.crn).isEqualTo(savedReferral.crn)
     assertThat(result.interventionName).isEqualTo(savedReferral.interventionName)
-    assertThat(result.personName).isEqualTo(nDeliusPersonalDetails.name.getNameAsString())
+    assertThat(result.personForename).isEqualTo(nDeliusPersonalDetails.name.forename)
+    assertThat(result.personSurname).isEqualTo(nDeliusPersonalDetails.name.surname)
+    assertThat(result.personMiddleNames).isEqualTo(nDeliusPersonalDetails.name.middleNames)
     assertThat(result.dateOfBirth).isEqualTo(nDeliusPersonalDetails.dateOfBirth)
     assertThat(result.sex).isEqualTo(nDeliusPersonalDetails.sex.description)
   }
@@ -1046,66 +1053,5 @@ class DomainEventsListenerIntegrationTest : IntegrationTestBase() {
     // Then
     assertThat(result).isEmpty()
     assertThat(resultMessageHistoryList).isEmpty()
-  }
-
-  @Test
-  fun `should update facilitator names on receipt of ACP M&D facilitator names updated message`() {
-    // Given
-    val code = "CODE1"
-    val facilitatorEntity = FacilitatorEntityFactory()
-      .withNdeliusPersonCode(code)
-      .produce()
-
-    val savedFacilitator = testDataGenerator.createFacilitator(facilitatorEntity)
-    val id = savedFacilitator.id!!
-    val staffDto = StaffDtoFactory().produce()
-
-    nDeliusApiStubs.stubStaffResponse(code, staffDto)
-
-    val eventType = ACP_M_AND_D_FACILITATOR_NAMES_UPDATED.value
-    val domainEventsMessage = DomainEventsMessageFactory()
-      .withAdditionalInformation(mapOf("facilitatorId" to id.toString()))
-      .withEventType(eventType)
-      .withPersonReference(PersonReference(listOf(PersonReference.Identifier("N_DELIUS_PERSON_CODE", code))))
-      .produce()
-
-    // When
-    domainEventsQueueConfig.sendDomainEvent(domainEventsMessage)
-
-    // Then
-    await withPollDelay ofMillis(100) untilCallTo { with(domainEventsQueueConfig) { domainEventQueue.countAllMessagesOnQueue() } } matches { it == 0 }
-    await untilCallTo {
-      messageHistoryRepository.findAll().firstOrNull()
-    } matches { it != null }
-
-    messageHistoryRepository.findAll().first().let {
-      assertThat(it.id).isNotNull
-      assertThat(it.eventType).isEqualTo(eventType)
-      assertThat(it.detailUrl).isEqualTo(domainEventsMessage.detailUrl)
-      assertThat(it.description).isEqualTo(domainEventsMessage.description)
-      assertThat(it.occurredAt).isEqualToIgnoringNanos(
-        domainEventsMessage.occurredAt.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
-      )
-      assertThat(it.message).isEqualTo(
-        objectMapper.writeValueAsString(domainEventsMessage),
-      )
-    }
-
-    await untilCallTo {
-      facilitatorRepository.findByIdOrNull(id)
-    } matches {
-      it != null &&
-        it.personForename == staffDto.forename &&
-        it.personSurname == staffDto.surname &&
-        it.personMiddleNames == staffDto.middleNames
-    }
-
-    val result = facilitatorRepository.findByIdOrNull(id)
-
-    // Then
-    assertThat(result).isNotNull()
-    assertThat(result?.personForename).isEqualTo(staffDto.forename)
-    assertThat(result?.personSurname).isEqualTo(staffDto.surname)
-    assertThat(result?.personMiddleNames).isEqualTo(staffDto.middleNames)
   }
 }

@@ -16,12 +16,11 @@ data class Referral(
   val id: UUID,
 
   @get:Schema(
-    example = "John Doe",
     required = true,
     description = "The name of the person associated with this referral.",
   )
   @get:JsonProperty("personName", required = true)
-  val personName: String,
+  val personName: PersonName,
 
   @get:Schema(
     example = "X12345",
@@ -34,7 +33,8 @@ data class Referral(
   @get:Schema(
     example = "2025-07-09T10:15:30",
     required = true,
-    description = "The date and time that this referral was created.",
+    description = "The local date and time that this referral was created, in ISO format with optional fractional seconds and no timezone.",
+    implementation = String::class,
   )
   @get:JsonProperty("createdAt", required = true)
   val createdAt: LocalDateTime,
@@ -64,10 +64,10 @@ data class Referral(
 
 fun ReferralEntity.toApi(isLimitedAccessOffender: Boolean? = false, isExcluded: Boolean? = false) = Referral(
   id = id!!,
-  personName = personName,
+  personName = PersonName(forename = personForename, middleNames = personMiddleNames, surname = personSurname),
   crn = crn,
   createdAt = createdAt,
-  status = statusHistories.maxByOrNull { it.createdAt }?.referralStatusDescription?.referralStatusType?.description
+  status = statusHistories.maxByOrNull { it.createdAt }?.referralStatusDescription?.referralStatusType?.displayName
     ?: "Unknown",
   cohort = referralCohortHistories.maxByOrNull { it.createdAt }?.cohort ?: OffenceCohort.GENERAL_OFFENCE,
   isLimitedAccessOffender = isLimitedAccessOffender,

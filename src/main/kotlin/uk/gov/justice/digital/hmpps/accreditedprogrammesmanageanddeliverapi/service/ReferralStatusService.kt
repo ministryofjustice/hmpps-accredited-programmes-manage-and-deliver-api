@@ -6,6 +6,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.controller.OpenOrClosed
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralStatusInfo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralStatusTransitions
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.eventDetails.ReferralCompletionData
@@ -15,6 +16,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.toCurrentStatus
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.toSuggestedStatus
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.Constants.DEFAULT_CREATED_BY_VALUE
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.Constants.MODULE_NAME_PREFIX_PRE_GROUP
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.BusinessException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ProgrammeGroupMembershipEntity
@@ -22,6 +24,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.enti
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralStatusDescriptionEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.SessionAttendanceEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.SessionEntity
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionType.ONE_TO_ONE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.listener.ReferralProgrammeCompleteEvent
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.listener.ReferralProgrammeStartedEvent
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType
@@ -62,23 +65,30 @@ class ReferralStatusService(
       referralStatusTransitionRepository.findFirstByFromStatusIdAndIsSuggestedTrue(currentStatus.referralStatusDescription.id)
 
     val currentGroupMembership = programmeGroupMembershipRepository.findCurrentGroupByReferralId(referralId)
+    val preGroupAttendances = currentGroupMembership?.attendances?.filter { attendanceEntity ->
+      attendanceEntity.session.sessionType == ONE_TO_ONE &&
+        attendanceEntity.session.moduleName.startsWith(MODULE_NAME_PREFIX_PRE_GROUP)
+    }
 
     return ReferralStatusTransitions(
       currentStatus = currentStatus.toCurrentStatus(),
       availableStatuses = statuses,
       suggestedStatus = suggestedStatus?.toSuggestedStatus(),
-      currentGroupDetails = currentGroupMembership?.toCurrentGroupDetails(),
+      currentGroupDetails = currentGroupMembership?.toCurrentGroupDetails(
+        personName = PersonName(currentStatus.referral.personForename, currentStatus.referral.personMiddleNames, currentStatus.referral.personSurname),
+        sessionAttendances = preGroupAttendances,
+      ),
     )
   }
 
-  fun getAllStatuses(): List<ReferralStatusDescriptionEntity> = referralStatusDescriptionRepository.findAllByDeletedAtIsNull().sortedBy { it.referralStatusType.description }
+  fun getAllStatuses(): List<ReferralStatusDescriptionEntity> = referralStatusDescriptionRepository.findAllByDeletedAtIsNull().sortedBy { it.referralStatusType }
 
   fun getOpenOrClosedStatuses(openOrClosed: OpenOrClosed): List<ReferralStatusDescriptionEntity> {
     val isClosed = openOrClosed === OpenOrClosed.CLOSED
     return referralStatusDescriptionRepository.findAllByIsClosedAndDeletedAtIsNull(isClosed)
   }
 
-  fun getOpenOrClosedStatusesDescriptions(openOrClosed: OpenOrClosed) = getOpenOrClosedStatuses(openOrClosed).map { it.referralStatusType.description }
+  fun getOpenOrClosedStatusesDescriptions(openOrClosed: OpenOrClosed) = getOpenOrClosedStatuses(openOrClosed).map { it.referralStatusType.displayName }
 
   fun getStatusChangeDetailsForReferral(referralId: UUID): ReferralStatusInfo {
     val statusHistory =
@@ -97,7 +107,7 @@ class ReferralStatusService(
     // Map our M&D status description to a more readable string
     // e.g. Awaiting allocation -> The person is ready to be allocated to a programme group.
     val statusInfo =
-      ReferralStatusInfo.Status.fromDisplayName(statusHistory.referralStatusDescription.referralStatusType.description)
+      ReferralStatusType.fromDisplayName(statusHistory.referralStatusDescription.referralStatusType.displayName)
 
     return ReferralStatusInfo(
       newStatus = statusInfo,

@@ -5,8 +5,11 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.StatusUpdateResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.ClientResult
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.model.FindAndReferReferralDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.NDeliusIntegrationApiClient
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.ConflictException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntity
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.PersonReferenceType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.UserActivityType.UPDATE_REFERRAL_STATUS
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.create.CreateReferralStatusHistory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.MessageHistoryRepository
@@ -193,6 +196,32 @@ class AdminService(
     )
 
     return statusUpdateResponse
+  }
+
+  /**
+   * Recreates a referral that is missing from our system, e.g. deleted by accident or missed during the migration.
+   *
+   * Unlike the referral created domain event flow, this rejects referrals that already exist rather than
+   * returning the existing referral, and only accepts referrals with a CRN person reference.
+   */
+  fun createMissingReferral(findAndReferReferralDetails: FindAndReferReferralDetails): ReferralEntity {
+    require(findAndReferReferralDetails.personReferenceType == PersonReferenceType.CRN) {
+      "Person reference type must be ${PersonReferenceType.CRN} but was ${findAndReferReferralDetails.personReferenceType}"
+    }
+
+    val existingReferral = referralRepository.findByCrnAndEventIdAndSourcedFrom(
+      crn = findAndReferReferralDetails.personReference,
+      eventId = findAndReferReferralDetails.sourcedFromReference,
+      sourcedFrom = findAndReferReferralDetails.sourcedFromReferenceType,
+    )
+    if (existingReferral != null) {
+      throw ConflictException(
+        "Referral already exists with id: ${existingReferral.id} for CRN: ${findAndReferReferralDetails.personReference}, " +
+          "sourced from reference: ${findAndReferReferralDetails.sourcedFromReference} and sourced from type: ${findAndReferReferralDetails.sourcedFromReferenceType}",
+      )
+    }
+
+    return referralService.createReferral(findAndReferReferralDetails)
   }
 
   private fun deleteReferralAndDependents(referral: ReferralEntity) {

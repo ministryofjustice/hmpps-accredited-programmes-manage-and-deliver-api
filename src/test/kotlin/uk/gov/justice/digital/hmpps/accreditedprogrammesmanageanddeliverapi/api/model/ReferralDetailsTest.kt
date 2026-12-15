@@ -19,7 +19,9 @@ class ReferralDetailsTest {
     val result = referralDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John William Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.forename).isEqualTo("John")
+    assertThat(result.middleNames).isEqualTo("William")
   }
 
   @Test
@@ -35,7 +37,9 @@ class ReferralDetailsTest {
     val result = referralDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John Smith")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.forename).isEqualTo("John")
+    assertThat(result.middleNames).isNull()
   }
 
   @Test
@@ -51,40 +55,8 @@ class ReferralDetailsTest {
     val result = referralDetails.personName
 
     // Then
-    assertThat(result).isEqualTo("John Smith")
-  }
-
-  @Test
-  fun `personName returns original name when forename is null`() {
-    // Given
-    val referralDetails = ReferralDetailsFactory()
-      .withPersonName("Original Name")
-      .withPersonForename(null)
-      .withPersonSurname("Smith")
-      .withPersonMiddleNames("William")
-      .produce()
-
-    // When
-    val result = referralDetails.personName
-
-    // Then
-    assertThat(result).isEqualTo("Original Name")
-  }
-
-  @Test
-  fun `personName returns original name when surname is null`() {
-    // Given
-    val referralDetails = ReferralDetailsFactory()
-      .withPersonName("Original Name")
-      .withPersonForename("John")
-      .withPersonSurname(null)
-      .withPersonMiddleNames("William")
-      .produce()
-
-    // When
-    val result = referralDetails.personName
-
-    // Then
-    assertThat(result).isEqualTo("Original Name")
+    assertThat(result.surname).isEqualTo("Smith")
+    assertThat(result.forename).isEqualTo("John")
+    assertThat(result.middleNames).isEqualTo(" ")
   }
 }

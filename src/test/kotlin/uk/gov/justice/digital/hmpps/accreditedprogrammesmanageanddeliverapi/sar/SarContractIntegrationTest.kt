@@ -155,7 +155,8 @@ class SarContractIntegrationTest :
           reportingTeam = "Team A",
           regionName = "WIREMOCKED REGION",
           crn = getCrn(),
-          personName = "Test Person SAR",
+          personForename = "Test",
+          personSurname = "Person SAR",
           dateOfBirth = fixedDob,
           sentenceEndDate = fixedSentenceEndDate,
           licenceExpiryDate = fixedLicenceExpiryDate,
@@ -268,14 +269,16 @@ class SarContractIntegrationTest :
       deliveryLocationCode = "DLC001",
       teamMembers = listOf(
         CreateGroupTeamMemberFactory().produceWithRandomValues(
-          personName = "Deterministic Facilitator",
+          facilitatorForename = "Deterministic",
+          facilitatorSurname = "Facilitator",
           personCode = "FAC001",
           ndeliusTeamName = "Deterministic Team",
           ndeliusTeamCode = "TEAM001",
           teamMemberType = CreateGroupTeamMemberType.TREATMENT_MANAGER,
         ),
         CreateGroupTeamMemberFactory().produceWithRandomValues(
-          personName = "Deterministic Regular Facilitator",
+          facilitatorForename = "Deterministic",
+          facilitatorSurname = "Regular Facilitator",
           personCode = "FAC002",
           ndeliusTeamName = "Deterministic Team",
           ndeliusTeamCode = "TEAM001",

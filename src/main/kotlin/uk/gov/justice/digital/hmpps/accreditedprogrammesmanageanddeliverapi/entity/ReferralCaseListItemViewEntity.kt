@@ -26,8 +26,16 @@ class ReferralCaseListItemViewEntity(
   var crn: String,
 
   @NotNull
-  @Column(name = "person_name")
-  var personName: String,
+  @Column(name = "person_forename")
+  var personForename: String,
+
+  @Nullable
+  @Column(name = "person_middle_names")
+  var personMiddleNames: String? = null,
+
+  @NotNull
+  @Column(name = "person_surname")
+  var personSurname: String,
 
   @Nullable
   @Column(name = "sex")
@@ -66,7 +74,7 @@ class ReferralCaseListItemViewEntity(
   var sentenceEndDate: LocalDate? = null,
 
   @Nullable
-  @Column("licence_expiry_date")
+  @Column(name = "licence_expiry_date")
   var licenceExpiryDate: LocalDate? = null,
 
   @Nullable

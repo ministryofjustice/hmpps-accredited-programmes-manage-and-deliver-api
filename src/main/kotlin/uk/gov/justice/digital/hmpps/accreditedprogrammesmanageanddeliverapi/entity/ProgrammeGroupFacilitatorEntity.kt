@@ -41,20 +41,16 @@ class ProgrammeGroupFacilitatorEntity(
   var addedAt: LocalDateTime = LocalDateTime.now(),
 
   @NotNull
-  @Column("facilitator_type")
+  @Column(name = "facilitator_type")
   @Enumerated(EnumType.STRING)
   var facilitatorType: FacilitatorType,
 ) {
   @get:Transient
-  val facilitatorName: String
-    get() = facilitator.personName
-
-  @get:Transient
-  val facilitatorSurname: String?
+  val facilitatorSurname: String
     get() = facilitator.personSurname
 
   @get:Transient
-  val facilitatorForename: String?
+  val facilitatorForename: String
     get() = facilitator.personForename
 
   @get:Transient

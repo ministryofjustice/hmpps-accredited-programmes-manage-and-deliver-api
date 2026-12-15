@@ -8,6 +8,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.LocationFilterValues
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AmOrPm
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AttendanceAndSessionNotes
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.CreateGroupRequest
@@ -33,7 +34,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.UpdateGroupResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.EditGroupDaysAndTimes
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSexDetails
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupSex
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.editGroup.GroupTreatmentManagerAndFacilitatorDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.fromDateTime
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.toApi
@@ -266,7 +267,11 @@ class ProgrammeGroupService(
     val memberships = programmeGroupMembershipService.getActiveGroupMemberships(groupId)
     val groupMembers = memberships.map { membership ->
       GroupMember(
-        name = membership.referral.personName,
+        name = PersonName(
+          forename = membership.referral.personForename,
+          middleNames = membership.referral.personMiddleNames,
+          surname = membership.referral.personSurname,
+        ),
         crn = membership.referral.crn,
         referralId = membership.referral.id!!,
       )
@@ -479,11 +484,12 @@ class ProgrammeGroupService(
     )
   }
 
-  fun getGroupInRegion(groupCode: String, username: String): ProgrammeGroupEntity? {
+  fun getGroupInRegion(groupCode: String, username: String): ProgrammeGroupEntity {
     val userRegion = userService.getUserRegions(username).firstOrNull()
       ?: throw NotFoundException("Region for username $username not found")
 
     return programmeGroupRepository.findByCodeAndRegionName(groupCode, userRegion.description)
+      ?: throw NotFoundException("Group with code $groupCode not found in region ${userRegion.description}")
   }
 
   fun getGroupDetails(groupId: UUID): GroupDetailsResponse {
@@ -527,11 +533,12 @@ class ProgrammeGroupService(
     val sessions = sessionRepository.findByProgrammeGroupId(groupId).filter { !it.isPlaceholder }
     val sessionsByModuleId = sessions.groupBy { it.moduleSessionTemplate.module.id }
 
+    val groupMemberCount = group.programmeGroupMemberships.size
+
     // Main group sessions show "All" rather than each person, so only the other sessions need an access check
     val accessByCrn = userAccessService.determineUserAccess(
       authenticationUtils.getUsername(),
-      sessions
-        .filterNot { it.sessionType == SessionType.GROUP && !it.isCatchup }
+      sessions.filterNot { it.sessionType == SessionType.GROUP && !it.isCatchup && it.attendees.size == groupMemberCount }
         .flatMap { session -> session.attendees.map { it.referral.crn } },
     )
 
@@ -564,12 +571,17 @@ class ProgrammeGroupService(
               session.endsAt.toLocalTime(),
               capitaliseMidday = true,
             ),
-            participants = if (session.sessionType == SessionType.GROUP && !session.isCatchup) {
-              listOf(Participant(name = "All"))
+            participants = if (session.sessionType == SessionType.GROUP && !session.isCatchup && session.attendees.size == groupMemberCount) {
+              // Send empty surname so UI does not display 'All' twice
+              listOf(Participant(name = PersonName(forename = "All", surname = "")))
             } else {
               session.attendees.map {
                 Participant(
-                  name = it.personName,
+                  name = PersonName(
+                    forename = it.personForename,
+                    middleNames = it.personMiddleNames,
+                    surname = it.personSurname,
+                  ),
                   crn = it.referral.crn,
                   isLimitedAccessOffender = accessByCrn[it.referral.crn]?.isLimitedAccessOffender ?: false,
                   isExcluded = accessByCrn[it.referral.crn]?.isExcluded ?: false,
@@ -578,7 +590,7 @@ class ProgrammeGroupService(
             },
             facilitators = session.sessionFacilitators
               .filter { it.facilitatorType != FacilitatorType.COVER_FACILITATOR }
-              .map { it.facilitator.personName },
+              .map { "${it.facilitator.personForename} ${it.facilitator.personSurname}" },
           )
         },
       )
@@ -607,14 +619,14 @@ class ProgrammeGroupService(
     )
   }
 
-  fun getEditSexForGroup(groupId: UUID): GroupSexDetails {
+  fun getEditSexForGroup(groupId: UUID): GroupSex {
     val programmeGroup = programmeGroupRepository.findByIdOrNull(groupId)
       ?: throw NotFoundException("Group with id $groupId not found")
 
-    return GroupSexDetails(
+    return GroupSex(
       captionText = "Edit group ${programmeGroup.code}",
       radios = ProgrammeGroupSexEnum.entries.map { sex ->
-        GroupSexDetails.RadioOptions(
+        GroupSex.GroupSexRadioOption(
           text = sex.label,
           value = sex.name,
           selected = sex == programmeGroup.sex,
@@ -672,14 +684,14 @@ class ProgrammeGroupService(
     val (regularFacilitators, coverFacilitators) = programmeGroup.groupFacilitators
       .partition { it.facilitatorType == FacilitatorType.REGULAR_FACILITATOR }
       .let { (regular, cover) ->
-        regular.map { it.facilitator.personName } to cover.map { it.facilitator.personName }
+        regular.map { "${it.facilitator.personForename} ${it.facilitator.personSurname}" } to cover.map { "${it.facilitator.personForename} ${it.facilitator.personSurname}" }
       }
 
     return GroupTreatmentManagerAndFacilitatorDetails(
       captionText = "Edit group ${programmeGroup.code}",
       pageTitle = "Edit who is responsible for the group",
       submitButtonText = "Submit",
-      treatmentManager = programmeGroup.treatmentManager?.personName.orEmpty(),
+      treatmentManager = "${programmeGroup.treatmentManager?.personForename.orEmpty()} ${programmeGroup.treatmentManager?.personSurname.orEmpty()}",
       regularFacilitators = regularFacilitators,
       coverFacilitators = coverFacilitators,
     )
@@ -827,7 +839,11 @@ class ProgrammeGroupService(
 
       val access = accessByCrn[attendee.referral.crn]
       AttendanceAndSessionNotes(
-        name = attendee.personName,
+        name = PersonName(
+          forename = attendee.personForename,
+          middleNames = attendee.personMiddleNames,
+          surname = attendee.personSurname,
+        ),
         referralId = attendee.referralId,
         crn = attendee.referral.crn,
         lao = access?.isLimitedAccessOffender ?: false,
@@ -850,9 +866,24 @@ class ProgrammeGroupService(
         capitaliseMidday = true,
       ),
       unformattedEndDate = session.endsAt,
-      scheduledToAttend = accessGrantedAttendees.map { it.personName },
-      facilitators = session.sessionFacilitators.sortedBy { it.facilitator.personName }
-        .map { it.facilitator.personName },
+      scheduledToAttend = accessGrantedAttendees.map {
+        PersonName(
+          forename = it.personForename,
+          middleNames = it.personMiddleNames,
+          surname = it.personSurname,
+        )
+      },
+      facilitators = session.sessionFacilitators.sortedBy {
+        it.facilitator.personSurname
+        it.facilitator.personForename
+      }
+        .map {
+          PersonName(
+            forename = it.facilitator.personForename,
+            surname = it.facilitator.personSurname,
+            middleNames = it.facilitator.personMiddleNames,
+          )
+        },
       attendanceAndSessionNotes = attendanceAndSessionNotes,
     )
   }

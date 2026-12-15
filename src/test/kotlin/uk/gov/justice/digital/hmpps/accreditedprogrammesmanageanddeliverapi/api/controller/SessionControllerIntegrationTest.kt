@@ -26,6 +26,7 @@ import org.springframework.http.MediaType
 import org.springframework.web.reactive.function.BodyInserters
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.EditSessionDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ErrorResponse
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.RescheduleSessionDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.Session
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.UpdateSessionAttendeesRequest
@@ -45,14 +46,13 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.CreateGroupTeamMemberType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CodeDescription
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CreateAppointmentRequest
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.FullName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusRegionWithMembers
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeam
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeams
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.RegionDto
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.RequestCode
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.UpdateAppointmentsRequest
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.getNameAsString
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.toFullName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.randomAlphanumericString
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.randomCrn
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.randomFullName
@@ -182,7 +182,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       assertThat(response.number).isEqualTo(sessionEntity.sessionNumber)
       assertThat(response.referrals).isNotEmpty()
       assertThat(response.referrals.size).isEqualTo(1)
-      assertThat(response.referrals[0].personName).isEqualTo(sessionEntity.attendees[0].personName)
+      assertThat(response.referrals[0].personName.forename).isEqualTo(sessionEntity.attendees[0].personForename)
+      assertThat(response.referrals[0].personName.surname).isEqualTo(sessionEntity.attendees[0].personSurname)
       assertThat(response.referrals[0].id).isEqualTo(sessionEntity.attendees[0].referral.id)
       assertThat(response.referrals[0].cohort).isNotNull()
       assertThat(response.referrals[0].crn).isEqualTo(sessionEntity.attendees[0].referral.crn)
@@ -396,7 +397,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           .produce(),
       )
       val referral = testDataGenerator.createReferral(
-        personName = "John Doe",
+        personForename = "John",
+        personSurname = "Doe",
         crn = "X123456",
       )
       testDataGenerator.createAttendee(referral, session)
@@ -434,7 +436,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           .produce(),
       )
       val referral = testDataGenerator.createReferral(
-        personName = "Jane Smith",
+        personForename = "Jane",
+        personSurname = "Smith",
         crn = "Y654321",
       )
       testDataGenerator.createAttendee(referral, session)
@@ -757,7 +760,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
       testDataGenerator.createGroup(group)
 
-      val referral = testDataGenerator.createReferral("John Doe", "X987654")
+      val referral = testDataGenerator.createReferral(
+        personForename = "John",
+        personSurname = "Doe",
+        crn = "X987654",
+      )
 
       val nextTuesday = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.TUESDAY))
       val nextThursday = nextTuesday.plusDays(2)
@@ -904,7 +911,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
       testDataGenerator.createGroup(group)
 
-      val referral = testDataGenerator.createReferral("Jane Doe", "X123456")
+      val referral = testDataGenerator.createReferral(
+        personForename = "Jane",
+        personSurname = "Doe",
+        crn = "X123456",
+      )
 
       val bankHolidays = bankHolidayRepository.findAll().map { it.holidayDate }.toSet()
       val lastMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -1107,7 +1118,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           .produce(),
       )
 
-      val referral = testDataGenerator.createReferral("John Doe", "X123457")
+      val referral = testDataGenerator.createReferral(
+        personForename = "John",
+        personSurname = "Doe",
+        crn = "X123457",
+      )
 
       val session = testDataGenerator.createSession(
         SessionFactory()
@@ -1206,7 +1221,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
       // Allocate one referral to a group with 'Awaiting allocation' status to ensure it's not returned as part of our waitlist data
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       programmeGroupMembershipService.allocateReferralToGroup(
         referral.id!!,
         group.id!!,
@@ -1240,7 +1255,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
       // Allocate one referral to a group with 'Awaiting allocation' status to ensure it's not returned as part of our waitlist data
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       programmeGroupMembershipService.allocateReferralToGroup(
         referral.id!!,
         group.id!!,
@@ -1275,7 +1290,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
       // Allocate one referral to a group with 'Awaiting allocation' status to ensure it's not returned as part of our waitlist data
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       programmeGroupMembershipService.allocateReferralToGroup(
         referral.id!!,
         group.id!!,
@@ -1360,11 +1375,13 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           .produce(),
       )
       referral1 = testDataGenerator.createReferral(
-        personName = "John Doe",
+        personForename = "John",
+        personSurname = "Doe",
         crn = "X123456",
       )
       referral2 = testDataGenerator.createReferral(
-        personName = "Alex River",
+        personForename = "Alex",
+        personSurname = "River",
         crn = "X654321",
       )
     }
@@ -1467,11 +1484,13 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       testDataGenerator.createSessionFacilitator(session, regularFacilitator)
 
       referral1 = testDataGenerator.createReferral(
-        personName = "John Doe",
+        personForename = "John",
+        personSurname = "Doe",
         crn = "X123456",
       )
       referral2 = testDataGenerator.createReferral(
-        personName = "Alex River",
+        personForename = "Alex",
+        personSurname = "River",
         crn = "X654321",
       )
     }
@@ -1748,7 +1767,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         group.groupFacilitators.map {
           MemberDtoFactory().produce(
             code = it.facilitatorCode,
-            name = it.facilitatorName.toFullName(),
+            name = FullName(
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
+            ),
           )
         }.toMutableList()
       groupFacilitators.add(
@@ -1789,7 +1812,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         group.groupFacilitators.map {
           NDeliusUserTeamMembersFactory().produce(
             code = it.facilitatorCode,
-            name = it.facilitatorName.toFullName(),
+            name = FullName(
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
+            ),
           )
         }.toMutableList()
       groupFacilitators.add(
@@ -1827,7 +1854,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         group.groupFacilitators.map {
           NDeliusUserTeamMembersFactory().produce(
             code = it.facilitatorCode,
-            name = it.facilitatorName.toFullName(),
+            name = FullName(
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
+            ),
           )
         }.toMutableList()
       groupFacilitators.add(
@@ -1858,7 +1889,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           .withModuleSessionTemplate(sessionTemplate!!)
           .produce(),
       )
-      val referral = testDataGenerator.createReferral("Alex River", "X123456")
+      val referral = testDataGenerator.createReferral(
+        personForename = "Alex",
+        personSurname = "River",
+        crn = "X123456",
+      )
       val attendee = testDataGenerator.createAttendee(referral, session)
 
       // When
@@ -1870,7 +1905,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).isNotNull
-      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personName}: Pre-group one-to-one")
+      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personForename} ${attendee.personSurname}: Pre-group one-to-one")
     }
 
     @Test
@@ -1881,7 +1916,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         group.groupFacilitators.map {
           NDeliusUserTeamMembersFactory().produce(
             code = it.facilitatorCode,
-            name = it.facilitatorName.toFullName(),
+            name = FullName(
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
+            ),
           )
         }.toMutableList()
       groupFacilitators.add(
@@ -1912,7 +1951,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           .withModuleSessionTemplate(sessionTemplate!!)
           .produce(),
       )
-      val referral = testDataGenerator.createReferral("Alex River", "X123456")
+      val referral = testDataGenerator.createReferral(
+        personForename = "Alex",
+        personSurname = "River",
+        crn = "X123456",
+      )
       val attendee = testDataGenerator.createAttendee(referral, session)
 
       // When
@@ -1924,7 +1967,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).isNotNull
-      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personName}: Post-programme review")
+      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personForename} ${attendee.personSurname}: Post-programme review")
     }
 
     @Test
@@ -1935,7 +1978,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         group.groupFacilitators.map {
           NDeliusUserTeamMembersFactory().produce(
             code = it.facilitatorCode,
-            name = it.facilitatorName.toFullName(),
+            name = FullName(
+              forename = it.facilitatorForename,
+              surname = it.facilitatorSurname,
+              middleNames = it.facilitatorMiddleNames,
+            ),
           )
         }.toMutableList()
       groupFacilitators.add(
@@ -1966,7 +2013,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           .withModuleSessionTemplate(sessionTemplate!!)
           .produce(),
       )
-      val referral = testDataGenerator.createReferral("Alex River", "X123456")
+      val referral = testDataGenerator.createReferral(
+        personForename = "Alex",
+        personSurname = "River",
+        crn = "X123456",
+      )
       val attendee = testDataGenerator.createAttendee(referral, session)
 
       // When
@@ -1978,7 +2029,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response).isNotNull
-      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personName}: Getting started one-to-one")
+      assertThat(response.pageTitle).isEqualTo("Edit ${attendee.personForename} ${attendee.personSurname}: Getting started one-to-one")
     }
 
     @Test
@@ -2021,10 +2072,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
     val facilitatorRequest = List(2) {
       EditSessionFacilitatorRequest(
-        _facilitatorName = randomFullName().getNameAsString(),
-        facilitatorForename = randomFullName().forename,
-        facilitatorSurname = randomFullName().surname,
-        facilitatorMiddleNames = randomFullName().middleNames,
+        facilitatorName = PersonName(
+          forename = randomFullName().forename,
+          surname = randomFullName().surname,
+          middleNames = randomFullName().middleNames,
+        ),
         facilitatorCode = randomAlphanumericString(),
         teamName = randomAlphanumericString(),
         teamCode = randomUppercaseString(),
@@ -2065,17 +2117,14 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
 
       // When
-      val response = performRequestAndExpectStatusWithBody(
-        HttpMethod.PUT,
+      performRequestAndExpectStatusAndReturnBody(
+        httpMethod = HttpMethod.PUT,
         uri = "session/${session.id}/session-facilitators",
         body = facilitatorRequest,
-        returnType = object : ParameterizedTypeReference<String>() {},
-        expectedResponseStatus = HttpStatus.OK.value(),
-      )
+        expectedResponseStatus = HttpStatus.NO_CONTENT.value(),
+      ).isEmpty
 
       // Then
-      assertThat(response).isNotNull
-      assertThat(response).isEqualTo("The people responsible for this session have been updated.")
       val savedSession = sessionRepository.findByIdOrNull(session.id!!)!!
       val sessionFacilitatorCodes = savedSession.sessionFacilitators.map { it.facilitatorCode }
 
@@ -2110,7 +2159,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
           .produce(),
       )
       val referral = testDataGenerator.createReferral(
-        randomFullName().getNameAsString(),
+        personForename = randomFullName().forename,
+        personSurname = randomFullName().surname,
         crn = randomCrn(),
       )
       val programmeGroupMembershipList = testDataGenerator.allocateReferralsToGroup(listOf(referral), group)
@@ -2149,10 +2199,11 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       val editSessionFacilitatorRequest = listOf(
         EditSessionFacilitatorRequest(
-          _facilitatorName = randomFullName().getNameAsString(),
-          facilitatorForename = randomFullName().forename,
-          facilitatorSurname = randomFullName().surname,
-          facilitatorMiddleNames = randomFullName().middleNames,
+          facilitatorName = PersonName(
+            forename = randomFullName().forename,
+            surname = randomFullName().surname,
+            middleNames = randomFullName().middleNames,
+          ),
           facilitatorCode = randomAlphanumericString(),
           teamName = randomAlphanumericString(),
           teamCode = randomUppercaseString(),
@@ -2160,17 +2211,14 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // When
-      val response = performRequestAndExpectStatusWithBody(
-        HttpMethod.PUT,
+      performRequestAndExpectStatusAndReturnBody(
+        httpMethod = HttpMethod.PUT,
         uri = "session/${session.id}/session-facilitators",
         body = editSessionFacilitatorRequest,
-        returnType = object : ParameterizedTypeReference<String>() {},
-        expectedResponseStatus = HttpStatus.OK.value(),
-      )
+        expectedResponseStatus = HttpStatus.NO_CONTENT.value(),
+      ).isEmpty
 
       // Then
-      assertThat(response).isNotNull
-      assertThat(response).isEqualTo("The people responsible for this session have been updated.")
       val savedSession = sessionRepository.findByIdOrNull(session.id!!)!!
       assertThat(savedSession.attendances.first().outcomeType.code).isNotNull
       assertThat(savedSession.attendances.first().outcomeType.code).isEqualTo(ATTC)
@@ -2339,7 +2387,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `should POST session attendance request and auto update referral status from scheduled to on programme`() {
+    fun `should POST create session attendance request and auto update referral status from scheduled to on programme`() {
       // Given
       // Create group
       val group = testGroupHelper.createGroup()
@@ -2374,6 +2422,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
             referralId = scheduledSession.attendees.first().referralId,
             outcomeCode = ATTC,
             sessionNotes = "Test session notes",
+            additionalDetails = "Test additional details",
           ),
         ),
       )
@@ -2397,6 +2446,89 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       val referralResult = optionalReferralResult.get()
       assertThat(referralResult.statusHistories.first().referralStatusDescription.referralStatusType)
         .isEqualTo(ON_PROGRAMME)
+      assertThat(referralResult.statusHistories.first().additionalDetails)
+        .isEqualTo("Test additional details")
+    }
+
+    @Test
+    fun `should POST update session attendance request and auto update referral status from scheduled to on programme`() {
+      // Given
+      // Create group
+      val group = testGroupHelper.createGroup()
+      nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
+      // Allocate one referral to a group with 'Awaiting allocation' status to ensure it's not returned as part of our waitlist data
+      val referral = testReferralHelper.createReferral()
+      programmeGroupMembershipService.allocateReferralToGroup(
+        referral.id!!,
+        group.id!!,
+        "SYSTEM",
+        "",
+      )
+
+      val sessionEntity =
+        sessionRepository.findByProgrammeGroupId(group.id!!)
+          .find { it.sessionType == SessionType.ONE_TO_ONE && it.moduleName.startsWith("Pre-group") }
+      nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
+      val scheduledSession = testGroupHelper.scheduleSession(group, referral, sessionEntity!!)
+      val sessionId = scheduledSession.id!!
+
+      val createSessionAttendanceRequest = SessionAttendance(
+        attendees = listOf(
+          SessionAttendee(
+            referralId = scheduledSession.attendees.first().referralId,
+            outcomeCode = AFTC,
+            sessionNotes = "Test session notes failed to comply",
+          ),
+        ),
+      )
+
+      val createdByFullName = "John Smith"
+      manageUsersApiStubs.stubUserResponse(UserDtoFactory().withName(createdByFullName).produce())
+
+      // create session attendance
+      performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.POST,
+        uri = "/session/$sessionId/attendance",
+        body = createSessionAttendanceRequest,
+        returnType = object : ParameterizedTypeReference<SessionAttendance>() {},
+        expectedResponseStatus = HttpStatus.CREATED.value(),
+      )
+
+      val updateSessionAttendanceRequest = SessionAttendance(
+        attendees = listOf(
+          SessionAttendee(
+            referralId = scheduledSession.attendees.first().referralId,
+            outcomeCode = ATTC,
+            sessionNotes = "Test session notes complied",
+          ),
+        ),
+      )
+
+      // Change the referral status to scheduled
+      val secondStatus = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.now())
+        .produce(
+          referral,
+          referralStatusDescriptionRepository.findByReferralStatusType(SCHEDULED)!!,
+        )
+      testDataGenerator.createReferralStatusHistory(secondStatus)
+
+      // When
+      val response = performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.POST,
+        uri = "/session/$sessionId/attendance",
+        body = updateSessionAttendanceRequest,
+        returnType = object : ParameterizedTypeReference<SessionAttendance>() {},
+        expectedResponseStatus = HttpStatus.CREATED.value(),
+      )
+
+      // Then
+      assertThat(response.responseMessage).isEqualTo("Attendance saved for session $sessionId")
+      val optionalReferralResult = referralRepository.findById(referral.id!!)
+      assertThat(optionalReferralResult).isPresent()
+      val referralResult = optionalReferralResult.get()
+      assertThat(referralResult.statusHistories.first().referralStatusDescription.referralStatusType)
+        .isEqualTo(ON_PROGRAMME)
     }
 
     @Test
@@ -2406,7 +2538,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
       nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
       nDeliusApiStubs.stubSuccessfulDeleteAppointmentsResponse()
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       programmeGroupMembershipService.allocateReferralToGroup(referral.id!!, group.id!!, "SYSTEM", "")
 
       val sessionEntity =
@@ -2704,7 +2836,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       assertThat(person).satisfies(
         { assertThat(it.referralId).isEqualTo(attendee.referralId) },
-        { assertThat(it.name).isEqualTo(attendee.personName) },
+        { assertThat(it.name.forename).isEqualTo(attendee.personForename) },
+        { assertThat(it.name.surname).isEqualTo(attendee.personSurname) },
         { assertThat(it.crn).isEqualTo(attendee.referral.crn) },
         { assertThat(it.sessionNotes).isEqualTo("Latest test session notes") },
         { assertThat(it.sessionNotesCreatedByFullName).isEqualTo(userFullName) },
@@ -2806,7 +2939,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
       nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
 
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       programmeGroupMembershipService.allocateReferralToGroup(
         referral.id!!,
         group.id!!,
@@ -2847,7 +2980,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.personName).isEqualTo(referral.personName)
+      assertThat(response.personName.forename).isEqualTo(referral.personForename)
+      assertThat(response.personName.surname).isEqualTo(referral.personSurname)
       assertThat(response.moduleName).isEqualTo(session.moduleName)
       assertThat(response.sessionName).isEqualTo(session.sessionName)
       assertThat(response.sessionNumber).isEqualTo(session.sessionNumber)
@@ -2865,7 +2999,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
       nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
 
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       programmeGroupMembershipService.allocateReferralToGroup(
         referral.id!!,
         group.id!!,
@@ -2903,7 +3037,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.personName).isEqualTo(referral.personName)
+      assertThat(response.personName.forename).isEqualTo(referral.personForename)
+      assertThat(response.personName.surname).isEqualTo(referral.personSurname)
       assertThat(response.sessionNotes).isNull()
     }
 
@@ -2914,7 +3049,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
       nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
 
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       programmeGroupMembershipService.allocateReferralToGroup(
         referral.id!!,
         group.id!!,
@@ -2970,7 +3105,8 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then
-      assertThat(response.personName).isEqualTo(referral.personName)
+      assertThat(response.personName.forename).isEqualTo(referral.personForename)
+      assertThat(response.personName.surname).isEqualTo(referral.personSurname)
       assertThat(response.sessionNotes).isEqualTo("Latest updated notes")
     }
 
@@ -3013,7 +3149,7 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       val group = testGroupHelper.createGroup()
       nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
 
-      val referral = testReferralHelper.createReferral(personName = "Alex River")
+      val referral = testReferralHelper.createReferral(personForename = "Alex", personSurname = "River")
       programmeGroupMembershipService.allocateReferralToGroup(
         referral.id!!,
         group.id!!,
@@ -3070,23 +3206,23 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
     @Test
     fun `changing the facilitators does not send the notes to nDelius again`() {
       // When
-      performRequestAndExpectStatusWithBody(
+      performRequestAndExpectStatusAndReturnBody(
         httpMethod = HttpMethod.PUT,
         uri = "/session/${session.id}/session-facilitators",
         body = listOf(
           EditSessionFacilitatorRequest(
-            _facilitatorName = randomFullName().getNameAsString(),
-            facilitatorForename = randomFullName().forename,
-            facilitatorSurname = randomFullName().surname,
-            facilitatorMiddleNames = randomFullName().middleNames,
+            facilitatorName = PersonName(
+              forename = randomFullName().forename,
+              surname = randomFullName().surname,
+              middleNames = randomFullName().middleNames,
+            ),
             facilitatorCode = randomAlphanumericString(),
             teamName = randomAlphanumericString(),
             teamCode = randomUppercaseString(),
           ),
         ),
-        returnType = object : ParameterizedTypeReference<String>() {},
-        expectedResponseStatus = HttpStatus.OK.value(),
-      )
+        expectedResponseStatus = HttpStatus.NO_CONTENT.value(),
+      ).isEmpty
 
       // Then nDelius is updated, keeping the outcome, without the notes it already has
       val update = updateSentToNDelius()
@@ -3219,6 +3355,16 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
       // And nDelius refuses to create a replacement
       wiremock.stubFor(
         post(urlEqualTo("/appointments"))
+          .willReturn(
+            aResponse()
+              .withStatus(HttpStatus.BAD_REQUEST.value())
+              .withHeader("Content-Type", "application/json")
+              .withBody("""{"message":"Invalid Requirement IDs: [1]"}"""),
+          ),
+      )
+
+      wiremock.stubFor(
+        put(urlEqualTo("/appointments"))
           .willReturn(
             aResponse()
               .withStatus(HttpStatus.BAD_REQUEST.value())

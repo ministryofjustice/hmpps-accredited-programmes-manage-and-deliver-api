@@ -23,6 +23,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.enti
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.event.model.SQSMessage
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.CreateGroupTeamMemberFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ALLOCATION
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusDescriptionRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ScheduleService
@@ -41,7 +42,7 @@ class ReferralProgrammeStartedEventTest(
     nDeliusApiStubs.stubSuccessfulDeleteAppointmentsResponse()
     nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
 
-    val awaitingAllocationStatus = referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ALLOCATION)
+    val awaitingAllocationStatus = referralStatusDescriptionRepository.findByReferralStatusType(ReferralStatusType.AWAITING_ALLOCATION)
     var referral = testReferralHelper.createReferral()
     referral = testReferralHelper.updateReferralStatus(referral, awaitingAllocationStatus!!)
 
