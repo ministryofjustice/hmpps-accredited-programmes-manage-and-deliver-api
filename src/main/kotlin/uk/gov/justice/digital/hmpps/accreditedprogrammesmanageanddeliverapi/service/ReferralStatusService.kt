@@ -200,7 +200,10 @@ class ReferralStatusService(
     val referral = referralRepository.findByIdOrNull(referralId) ?: return false
 
     if (referral.actualStartDate != null) {
-      log.debug("Actual start date already recorded, not publishing programme started event for referral: $referralId")
+      log.debug(
+        "Actual start date already recorded, not publishing programme started event for referral: {}",
+        referralId,
+      )
       return false
     }
 
