@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.media.Schema
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.CreateGroupTeamMemberType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ProgrammeGroupEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.FacilitatorType
@@ -141,9 +142,11 @@ data class GroupDetailsResponse(
       treatmentManager = programmeGroup.treatmentManager!!.let {
         CreateGroupTeamMember(
           facilitatorCode = it.ndeliusPersonCode,
-          facilitatorForename = it.personForename,
-          facilitatorSurname = it.personSurname,
-          facilitatorMiddleNames = it.personMiddleNames,
+          facilitator = PersonName(
+            forename = it.personForename,
+            middleNames = it.personMiddleNames,
+            surname = it.personSurname,
+          ),
           teamName = it.ndeliusTeamName,
           teamCode = it.ndeliusTeamCode,
           teamMemberType = CreateGroupTeamMemberType.TREATMENT_MANAGER,
@@ -154,9 +157,11 @@ data class GroupDetailsResponse(
         .map {
           CreateGroupTeamMember(
             facilitatorCode = it.facilitatorCode,
-            facilitatorForename = it.facilitatorForename,
-            facilitatorSurname = it.facilitatorSurname,
-            facilitatorMiddleNames = it.facilitatorMiddleNames,
+            facilitator = PersonName(
+              forename = it.facilitatorForename,
+              middleNames = it.facilitatorMiddleNames,
+              surname = it.facilitatorSurname,
+            ),
             teamName = it.teamName,
             teamCode = it.teamCode,
             teamMemberType = CreateGroupTeamMemberType.REGULAR_FACILITATOR,
@@ -167,9 +172,11 @@ data class GroupDetailsResponse(
         .map {
           CreateGroupTeamMember(
             facilitatorCode = it.facilitatorCode,
-            facilitatorForename = it.facilitatorForename,
-            facilitatorSurname = it.facilitatorSurname,
-            facilitatorMiddleNames = it.facilitatorMiddleNames,
+            facilitator = PersonName(
+              forename = it.facilitatorForename,
+              middleNames = it.facilitatorMiddleNames,
+              surname = it.facilitatorSurname,
+            ),
             teamName = it.teamName,
             teamCode = it.teamCode,
             teamMemberType = CreateGroupTeamMemberType.COVER_FACILITATOR,

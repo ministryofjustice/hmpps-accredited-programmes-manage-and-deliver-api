@@ -7,6 +7,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.PersonName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.CreateGroupTeamMemberType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.ProgrammeGroupSexEnum
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ProgrammeGroupEntity
@@ -76,32 +77,14 @@ data class CreateGroupRequest(
 )
 
 data class CreateGroupTeamMember(
-  @field:NotNull(message = "facilitator forename must not be null")
+  @field:NotNull(message = "facilitator must not be null")
   @field:Schema(
-    example = "John",
+    example = "John Smith",
     required = true,
-    description = "The forename of the facilitator for the group.",
+    description = "The facilitator for the group",
   )
-  @get:JsonProperty("facilitatorForename", required = true)
-  var facilitatorForename: String,
-
-  @field:NotNull(message = "facilitator surname must not be null")
-  @field:Schema(
-    example = "Smith",
-    required = true,
-    description = "The surname of the facilitator for the group.",
-  )
-  @get:JsonProperty("facilitatorSurname", required = true)
-  var facilitatorSurname: String,
-
-  @field:Schema(
-    example = "William",
-    required = false,
-    nullable = true,
-    description = "The middle names of the facilitator for the group.",
-  )
-  @get:JsonProperty("facilitatorMiddleNames", required = false)
-  val facilitatorMiddleNames: String? = null,
+  @get:JsonProperty("facilitator", required = true)
+  var facilitator: PersonName,
 
   @field:NotNull(message = "facilitatorCode must not be null")
   @get:JsonProperty("facilitatorCode", required = true)

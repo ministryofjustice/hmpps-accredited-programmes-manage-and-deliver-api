@@ -1285,15 +1285,15 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
         "Mondays, midday to 2:30pm",
         "Thursdays, 2:30pm to 5pm",
       )
-      assertThat(result.treatmentManager.facilitatorForename).isEqualTo(treatmentManager.personForename)
-      assertThat(result.treatmentManager.facilitatorSurname).isEqualTo(treatmentManager.personSurname)
+      assertThat(result.treatmentManager.facilitator.forename).isEqualTo(treatmentManager.personForename)
+      assertThat(result.treatmentManager.facilitator.surname).isEqualTo(treatmentManager.personSurname)
       assertThat(result.treatmentManager.facilitatorCode).isEqualTo(treatmentManager.ndeliusPersonCode)
       assertThat(result.treatmentManager.teamCode).isEqualTo(treatmentManager.ndeliusTeamCode)
       assertThat(result.treatmentManager.teamName).isEqualTo(treatmentManager.ndeliusTeamName)
       assertThat(result.currentlyAllocatedNumber).isEqualTo(2)
-      assertThat(result.facilitators).anyMatch { it.facilitatorForename == "Archibald" && it.facilitatorSurname == "Quentin" && it.facilitatorCode == "1111" }
-      assertThat(result.facilitators).anyMatch { it.facilitatorForename == "Jane" && it.facilitatorSurname == "Doe" }
-      assertThat(result.coverFacilitators!!).anyMatch { it.facilitatorForename == "John" && it.facilitatorSurname == "Doe" && it.facilitatorCode == "3333" }
+      assertThat(result.facilitators).anyMatch { it.facilitator.forename == "Archibald" && it.facilitator.surname == "Quentin" && it.facilitatorCode == "1111" }
+      assertThat(result.facilitators).anyMatch { it.facilitator.forename == "Jane" && it.facilitator.surname == "Doe" }
+      assertThat(result.coverFacilitators!!).anyMatch { it.facilitator.forename == "John" && it.facilitator.surname == "Doe" && it.facilitatorCode == "3333" }
     }
   }
 }
