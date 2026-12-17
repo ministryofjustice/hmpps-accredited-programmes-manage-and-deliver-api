@@ -41,6 +41,8 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.comm
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.AttendeeEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.NDeliusAppointmentEntity
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntity
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralStatusDescriptionEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.SessionAttendanceEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.SessionAttendanceNDeliusOutcomeEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.SessionEntity
@@ -608,7 +610,7 @@ class SessionService(
 
     publishCompletionEvent(session = session, changedAttendees = changedAttendees)
     logCreateAttendance(changedAttendees = changedAttendees)
-    updateReferralStatusToOnProgramme(
+    transitionReferralStatus(
       session = session,
       changedAttendees = changedAttendees,
       username = createdByUsername,
@@ -794,31 +796,78 @@ class SessionService(
     )
   }
 
-  private fun updateReferralStatusToOnProgramme(
+  private fun transitionReferralStatus(
     session: SessionEntity,
     changedAttendees: List<SessionAttendee>,
     username: String,
   ) {
     if (session.sessionType != SessionType.ONE_TO_ONE || !session.moduleName.startsWith("Pre-group")) return
-    val referralStatusDescriptionOnProgrammeEntity =
-      referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)
+
     changedAttendees.forEach { attendee ->
-      if (attendee.outcomeCode != ATTC) return@forEach
       val optionalReferralEntity = referralRepository.findById(attendee.referralId)
       if (!optionalReferralEntity.isPresent) return@forEach
       val referralEntity = optionalReferralEntity.get()
-      if (referralEntity.statusHistories.first().referralStatusDescription.referralStatusType != SCHEDULED) return@forEach
-      log.info(
-        "Auto-transitioning referral {} from SCHEDULED to ON_PROGRAMME after Pre-group attendance recorded",
-        referralEntity.id,
-      )
-      referralService.updateStatus(
-        referral = referralEntity,
-        referralStatusDescriptionId = referralStatusDescriptionOnProgrammeEntity?.id!!,
-        createdBy = username,
-        additionalDetails = attendee.additionalDetails,
-      )
+
+      if (attendee.outcomeCode == ATTC) {
+        if (referralEntity.statusHistories.first().referralStatusDescription.referralStatusType != SCHEDULED) return@forEach
+        val referralStatusDescriptionOnProgrammeEntity =
+          referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)
+        updateReferralStatus(
+          referralEntity = referralEntity,
+          username = username,
+          additionalDetails = attendee.additionalDetails,
+          referralStatusDescriptionEntity = referralStatusDescriptionOnProgrammeEntity!!,
+        )
+      } else {
+        if (referralEntity.statusHistories.first().referralStatusDescription.referralStatusType == ON_PROGRAMME) {
+          val attendeePastOneToOneSessions = sessionRepository.findByProgrammeGroupIdAndReferralIdAndSessionType(
+            programmeGroupId = session.programmeGroup.id!!,
+            referralId = attendee.referralId,
+            sessionType = SessionType.ONE_TO_ONE,
+          )
+
+          val attendeePastAttendedOneToOneSessions = attendeePastOneToOneSessions.filter { sessionEntity ->
+            sessionEntity.moduleName.startsWith("Pre-group") &&
+              sessionEntity.attendances
+                .filter { it.groupMembership.referralId == referralEntity.id }
+                .latestByCreatedAt()
+                ?.outcomeType?.code == ATTC
+          }
+
+          if (attendeePastAttendedOneToOneSessions.isEmpty()) {
+            val referralStatusDescriptionScheduledEntity =
+              referralStatusDescriptionRepository.findByReferralStatusType(SCHEDULED)
+
+            updateReferralStatus(
+              referralEntity = referralEntity,
+              username = username,
+              additionalDetails = attendee.additionalDetails,
+              referralStatusDescriptionEntity = referralStatusDescriptionScheduledEntity!!,
+            )
+          }
+        }
+      }
     }
+  }
+
+  private fun updateReferralStatus(
+    referralEntity: ReferralEntity,
+    username: String,
+    additionalDetails: String?,
+    referralStatusDescriptionEntity: ReferralStatusDescriptionEntity,
+  ) {
+    log.info(
+      "Auto-transitioning referral {} to {} after Pre-group attendance recorded",
+      referralEntity.id,
+      referralStatusDescriptionEntity.referralStatusType.name,
+    )
+    referralService.updateStatus(
+      referral = referralEntity,
+      referralStatusDescriptionId = referralStatusDescriptionEntity.id,
+      createdBy = username,
+      additionalDetails = additionalDetails,
+      forceUpdate = true,
+    )
   }
 
   private fun logCreateAttendance(

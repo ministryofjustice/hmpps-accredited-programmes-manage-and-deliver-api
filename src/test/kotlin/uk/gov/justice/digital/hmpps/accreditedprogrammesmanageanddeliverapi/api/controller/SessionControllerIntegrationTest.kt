@@ -2465,6 +2465,15 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         "",
       )
 
+      // Change the referral status to scheduled
+      val secondStatus = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.now())
+        .produce(
+          referral,
+          referralStatusDescriptionRepository.findByReferralStatusType(SCHEDULED)!!,
+        )
+      testDataGenerator.createReferralStatusHistory(secondStatus)
+
       val sessionEntity =
         sessionRepository.findByProgrammeGroupId(group.id!!)
           .find { it.sessionType == SessionType.ONE_TO_ONE && it.moduleName.startsWith("Pre-group") }
@@ -2504,15 +2513,6 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
         ),
       )
 
-      // Change the referral status to scheduled
-      val secondStatus = ReferralStatusHistoryEntityFactory()
-        .withCreatedAt(LocalDateTime.now())
-        .produce(
-          referral,
-          referralStatusDescriptionRepository.findByReferralStatusType(SCHEDULED)!!,
-        )
-      testDataGenerator.createReferralStatusHistory(secondStatus)
-
       // When
       val response = performRequestAndExpectStatusWithBody(
         httpMethod = HttpMethod.POST,
@@ -2524,6 +2524,182 @@ class SessionControllerIntegrationTest : IntegrationTestBase() {
 
       // Then
       assertThat(response.responseMessage).isEqualTo("Attendance saved for session $sessionId")
+      val optionalReferralResult = referralRepository.findById(referral.id!!)
+      assertThat(optionalReferralResult).isPresent()
+      val referralResult = optionalReferralResult.get()
+      assertThat(referralResult.statusHistories.first().referralStatusDescription.referralStatusType)
+        .isEqualTo(ON_PROGRAMME)
+    }
+
+    @Test
+    fun `should POST update session attendance request and auto update referral status from on programme to scheduled when non-attended outcome submitted`() {
+      // Given
+      val group = testGroupHelper.createGroup()
+      nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
+      val referral = testReferralHelper.createReferral()
+      programmeGroupMembershipService.allocateReferralToGroup(
+        referral.id!!,
+        group.id!!,
+        "SYSTEM",
+        "",
+      )
+
+      // Change the referral status to scheduled
+      val secondStatus = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.now())
+        .produce(
+          referral,
+          referralStatusDescriptionRepository.findByReferralStatusType(SCHEDULED)!!,
+        )
+      testDataGenerator.createReferralStatusHistory(secondStatus)
+
+      val sessionEntity =
+        sessionRepository.findByProgrammeGroupId(group.id!!)
+          .find { it.sessionType == SessionType.ONE_TO_ONE && it.moduleName.startsWith("Pre-group") }
+      nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
+      val scheduledSession = testGroupHelper.scheduleSession(group, referral, sessionEntity!!)
+      val sessionId = scheduledSession.id!!
+
+      val createSessionAttendanceRequest = SessionAttendance(
+        attendees = listOf(
+          SessionAttendee(
+            referralId = scheduledSession.attendees.first().referralId,
+            outcomeCode = ATTC,
+            sessionNotes = "Test session notes attended",
+          ),
+        ),
+      )
+
+      val createdByFullName = "John Smith"
+      manageUsersApiStubs.stubUserResponse(UserDtoFactory().withName(createdByFullName).produce())
+
+      // create session attendance with ATTC -> auto transitions to ON_PROGRAMME
+      performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.POST,
+        uri = "/session/$sessionId/attendance",
+        body = createSessionAttendanceRequest,
+        returnType = object : ParameterizedTypeReference<SessionAttendance>() {},
+        expectedResponseStatus = HttpStatus.CREATED.value(),
+      )
+
+      val initialReferralResult = referralRepository.findById(referral.id!!).get()
+      assertThat(initialReferralResult.statusHistories.first().referralStatusDescription.referralStatusType)
+        .isEqualTo(ON_PROGRAMME)
+
+      val updateSessionAttendanceRequest = SessionAttendance(
+        attendees = listOf(
+          SessionAttendee(
+            referralId = scheduledSession.attendees.first().referralId,
+            outcomeCode = AFTC,
+            sessionNotes = "Test session notes failed to comply",
+          ),
+        ),
+      )
+
+      // When - update attendance to AFTC
+      val response = performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.POST,
+        uri = "/session/$sessionId/attendance",
+        body = updateSessionAttendanceRequest,
+        returnType = object : ParameterizedTypeReference<SessionAttendance>() {},
+        expectedResponseStatus = HttpStatus.CREATED.value(),
+      )
+
+      // Then - auto transitions back to SCHEDULED
+      assertThat(response.responseMessage).isEqualTo("Attendance saved for session $sessionId")
+      val optionalReferralResult = referralRepository.findById(referral.id!!)
+      assertThat(optionalReferralResult).isPresent()
+      val referralResult = optionalReferralResult.get()
+      assertThat(referralResult.statusHistories.first().referralStatusDescription.referralStatusType)
+        .isEqualTo(SCHEDULED)
+    }
+
+    @Test
+    fun `should POST update session attendance request and keep referral status as on programme when another attended Pre-group session exists`() {
+      // Given
+      val group = testGroupHelper.createGroup()
+      nDeliusApiStubs.stubSuccessfulPostAppointmentsResponse()
+      val referral = testReferralHelper.createReferral()
+      programmeGroupMembershipService.allocateReferralToGroup(
+        referral.id!!,
+        group.id!!,
+        "SYSTEM",
+        "",
+      )
+
+      // Change the referral status to scheduled
+      val secondStatus = ReferralStatusHistoryEntityFactory()
+        .withCreatedAt(LocalDateTime.now())
+        .produce(
+          referral,
+          referralStatusDescriptionRepository.findByReferralStatusType(SCHEDULED)!!,
+        )
+      testDataGenerator.createReferralStatusHistory(secondStatus)
+
+      val preGroupSession =
+        sessionRepository.findByProgrammeGroupId(group.id!!)
+          .first { it.sessionType == SessionType.ONE_TO_ONE && it.moduleName.startsWith("Pre-group") }
+      nDeliusApiStubs.stubSuccessfulPutAppointmentsResponse()
+
+      val session1 = testGroupHelper.scheduleSession(group, referral, preGroupSession)
+      val session2 = testGroupHelper.scheduleSession(group, referral, preGroupSession)
+
+      val createdByFullName = "John Smith"
+      manageUsersApiStubs.stubUserResponse(UserDtoFactory().withName(createdByFullName).produce())
+
+      // Record ATTC attendance for session 1 -> transitions to ON_PROGRAMME
+      performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.POST,
+        uri = "/session/${session1.id!!}/attendance",
+        body = SessionAttendance(
+          attendees = listOf(
+            SessionAttendee(
+              referralId = referral.id!!,
+              outcomeCode = ATTC,
+              sessionNotes = "Session 1 attended",
+            ),
+          ),
+        ),
+        returnType = object : ParameterizedTypeReference<SessionAttendance>() {},
+        expectedResponseStatus = HttpStatus.CREATED.value(),
+      )
+
+      // Record ATTC attendance for session 2
+      performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.POST,
+        uri = "/session/${session2.id!!}/attendance",
+        body = SessionAttendance(
+          attendees = listOf(
+            SessionAttendee(
+              referralId = referral.id!!,
+              outcomeCode = ATTC,
+              sessionNotes = "Session 2 attended",
+            ),
+          ),
+        ),
+        returnType = object : ParameterizedTypeReference<SessionAttendance>() {},
+        expectedResponseStatus = HttpStatus.CREATED.value(),
+      )
+
+      // When - update session 2 attendance to AFTC
+      val response = performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.POST,
+        uri = "/session/${session2.id!!}/attendance",
+        body = SessionAttendance(
+          attendees = listOf(
+            SessionAttendee(
+              referralId = referral.id!!,
+              outcomeCode = AFTC,
+              sessionNotes = "Session 2 changed to failed to comply",
+            ),
+          ),
+        ),
+        returnType = object : ParameterizedTypeReference<SessionAttendance>() {},
+        expectedResponseStatus = HttpStatus.CREATED.value(),
+      )
+
+      // Then - status remains ON_PROGRAMME because session 1 was attended
+      assertThat(response.responseMessage).isEqualTo("Attendance saved for session ${session2.id!!}")
       val optionalReferralResult = referralRepository.findById(referral.id!!)
       assertThat(optionalReferralResult).isPresent()
       val referralResult = optionalReferralResult.get()
