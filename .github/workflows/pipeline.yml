@@ -150,6 +150,57 @@ jobs:
 #                      text: "View Workflow"
 #                    url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
+  api_regression:
+    name: DEV API regression
+    needs:
+      - deploy_dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true # Non-blocking: results are surfaced in the job summary, deploy_preprod carries on regardless
+    permissions:
+      id-token: write # Required to federate an Octo STS token; no other job permissions are needed
+    steps:
+      # Mints a short-lived token via Octo STS (org-preferred over a dedicated GitHub App/PAT for
+      # cross-repo access). Trust policy lives in the tests repo at
+      # .github/chainguard/api-regression-dispatch.sts.yaml - see APG-2853.
+      - name: Obtain Octo STS token
+        id: octo_sts
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        with:
+          scope: ministryofjustice/hmpps-accredited-programmes-manage-and-deliver-api-tests
+          identity: api-regression-dispatch
+      - name: Trigger and monitor regression
+        env:
+          GH_TOKEN: ${{ steps.octo_sts.outputs.token }}
+          TEST_REPO: ministryofjustice/hmpps-accredited-programmes-manage-and-deliver-api-tests
+        run: |
+          set -euo pipefail
+          payload=$(jq -n '{
+            ref: "main",
+            return_run_details: true,
+            inputs: {
+              environment: "dev",
+              grep: "@regression"
+            }
+          }')
+          response=$(gh api \
+            --method POST \
+            -H "X-GitHub-Api-Version: 2026-03-10" \
+            "repos/$TEST_REPO/actions/workflows/api-tests.yml/dispatches" \
+            --input - <<< "$payload")
+          run_id=$(echo "$response" | jq -er '.workflow_run_id')
+          run_url=$(echo "$response" | jq -er '.html_url')
+          {
+            echo "## DEV API regression"
+            echo "[View test run and reports]($run_url)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if timeout 8m gh run watch "$run_id" \
+            --repo "$TEST_REPO" --exit-status; then
+            echo "**Result: passed**" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**Result: failed, cancelled or timed out. Check the linked run.**" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
   deploy_preprod:
     name: Deploy to pre-production environment
     needs:
