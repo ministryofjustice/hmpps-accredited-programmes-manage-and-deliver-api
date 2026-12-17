@@ -587,7 +587,10 @@ class SessionService(
         try {
           referralStatusService.checkAndPublishProgrammeStartedEvent(attendee.referralId)
         } catch (e: Exception) {
-          log.error("Failed to check and publish programme started event for referral with id: ${attendee.referralId}", e)
+          log.error(
+            "Failed to check and publish programme started event for referral with id: ${attendee.referralId}",
+            e,
+          )
         }
       }
     }
