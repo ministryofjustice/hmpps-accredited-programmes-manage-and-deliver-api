@@ -10,7 +10,8 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.enti
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.AttendanceUtils
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.ReferralStatusUtils
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.formatTimeOfSession
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
@@ -82,7 +83,7 @@ data class CurrentStatus(
 
   @Schema(description = "The date and time that the status was last updated", format = "date-time")
   @get:JsonProperty("createdAt", required = true)
-  val createdAt: LocalDateTime,
+  val createdAt: OffsetDateTime,
 )
 
 fun ReferralStatusTransitionEntity.toSuggestedStatus(): SuggestedStatus = SuggestedStatus(
@@ -156,5 +157,5 @@ fun ReferralStatusHistoryEntity.toCurrentStatus() = CurrentStatus(
   title = ReferralStatusUtils.formatStatus(referralStatusDescription.referralStatusType.displayName),
   tagColour = referralStatusDescription.labelColour,
   updatedByName = createdBy,
-  createdAt = createdAt,
+  createdAt = createdAt.atZone(ZoneId.of("UTC")).toOffsetDateTime(),
 )

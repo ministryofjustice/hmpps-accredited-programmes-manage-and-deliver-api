@@ -33,6 +33,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusTransitionRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionAttendanceRepository
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 
 class ReferralStatusServiceTest {
@@ -146,7 +147,7 @@ class ReferralStatusServiceTest {
       assertThat(result.currentStatus.title).isEqualTo("Awaiting assessment")
       assertThat(result.currentStatus.tagColour).isEqualTo("blue")
       assertThat(result.currentStatus.updatedByName).isEqualTo("user_1")
-      assertThat(result.currentStatus.createdAt).isEqualTo(LocalDateTime.of(2026, 4, 1, 10, 0))
+      assertThat(result.currentStatus.createdAt).isEqualTo(LocalDateTime.of(2026, 4, 1, 10, 0).atZone(ZoneId.of("UTC")).toOffsetDateTime())
 
       assertThat(result.availableStatuses).hasSize(2)
       assertThat(result.availableStatuses[0].id).isEqualTo(toStatus1.id)
