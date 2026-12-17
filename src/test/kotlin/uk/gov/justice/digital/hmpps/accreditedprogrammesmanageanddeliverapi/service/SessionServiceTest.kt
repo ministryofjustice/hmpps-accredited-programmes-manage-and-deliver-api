@@ -2123,7 +2123,10 @@ class SessionServiceTest {
         .produce()
     val referralEntity =
       ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
-    val statusHistories = ReferralStatusHistoryEntityFactory().produce(referralEntity, ReferralStatusDescriptionEntityFactory().withReferralStatusType(ON_PROGRAMME).produce())
+    val statusHistories = ReferralStatusHistoryEntityFactory().produce(
+      referralEntity,
+      ReferralStatusDescriptionEntityFactory().withReferralStatusType(ON_PROGRAMME).produce(),
+    )
     referralEntity.statusHistories = mutableListOf(statusHistories)
     val sessionEntity =
       SessionFactory()
@@ -2280,7 +2283,10 @@ class SessionServiceTest {
         .produce()
     val referralEntity =
       ReferralEntityFactory().withId(referralId).withPersonForename("John").withPersonSurname("Smith").produce()
-    val statusHistories = ReferralStatusHistoryEntityFactory().produce(referralEntity, ReferralStatusDescriptionEntityFactory().withReferralStatusType(ON_PROGRAMME).produce())
+    val statusHistories = ReferralStatusHistoryEntityFactory().produce(
+      referralEntity,
+      ReferralStatusDescriptionEntityFactory().withReferralStatusType(ON_PROGRAMME).produce(),
+    )
     referralEntity.statusHistories = mutableListOf(statusHistories)
     val sessionEntity =
       SessionFactory()
@@ -3804,6 +3810,7 @@ class SessionServiceTest {
         referral = referralEntity,
         referralStatusDescriptionId = onProgrammeStatusDescription.id,
         createdBy = UNKNOWN_USER_USERNAME,
+        forceUpdate = true,
       )
     }
   }
@@ -3926,6 +3933,7 @@ class SessionServiceTest {
         referral = referralEntity1,
         referralStatusDescriptionId = onProgrammeStatusDescription.id,
         createdBy = UNKNOWN_USER_USERNAME,
+        forceUpdate = true,
       )
     }
     verify(exactly = 0) {
@@ -4170,7 +4178,7 @@ class SessionServiceTest {
     every { sessionAttendanceOutcomeTypeRepository.findByCode(any()) } returns
       SessionAttendanceNDeliusOutcomeEntityFactory().produce()
     every { sessionRepository.save(any()) } returns sessionEntity
-    every { referralRepository.findByIdOrNull(any()) } returns referralEntity
+    every { referralRepository.findById(referralId) } returns Optional.of(referralEntity)
     every { referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME) } returns onProgrammeStatusDescription
     every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
     every { userService.getUserByUsernameOrNull(any()) } returns user
@@ -4331,6 +4339,208 @@ class SessionServiceTest {
     every { sessionRepository.save(any()) } returns sessionEntity
     every { referralRepository.findById(referralId) } returns Optional.empty()
     every { referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME) } returns onProgrammeStatusDescription
+    every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
+    every { userService.getUserByUsernameOrNull(any()) } returns user
+
+    // When
+    service.saveSessionAttendance(sessionId, sessionAttendance)
+
+    // Then
+    verify(exactly = 0) { referralService.updateStatus(any(), any(), any(), any(), any()) }
+  }
+
+  @Test
+  fun `should update referral status to SCHEDULED when saving attendance with non-ATTC outcome on a Pre-group ONE_TO_ONE session for referral with ON_PROGRAMME status and no other attended Pre-group sessions`() {
+    // Given
+    val sessionId = UUID.randomUUID()
+    val referralId = UUID.randomUUID()
+    val sessionAttendee = SessionAttendeeFactory().withReferralId(referralId).withOutcomeCode(UAAB).produce()
+    val sessionAttendance = SessionAttendanceFactory().withAttendees(listOf(sessionAttendee)).produce()
+    val facilitator = FacilitatorEntityFactory().produce()
+    val programmeGroupId = UUID.randomUUID()
+    val programmeGroupEntity =
+      ProgrammeGroupFactory()
+        .withId(programmeGroupId)
+        .withTreatmentManager(facilitator)
+        .produce()
+    val preGroupModule = ModuleEntityFactory().withName("Pre-group").produce()
+    val moduleSessionTemplateEntity =
+      ModuleSessionTemplateEntityFactory()
+        .withSessionType(ONE_TO_ONE)
+        .withModule(preGroupModule)
+        .withName("Pre-group 1")
+        .produce()
+    val onProgrammeStatusDescription =
+      ReferralStatusDescriptionEntityFactory()
+        .withReferralStatusType(ON_PROGRAMME)
+        .produce()
+    val referralStatusHistory =
+      ReferralStatusHistoryEntityFactory()
+        .produce(
+          referral = ReferralEntityFactory().produce(),
+          referralStatusDescription = onProgrammeStatusDescription,
+        )
+    val referralEntity =
+      ReferralEntityFactory()
+        .withId(referralId)
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
+        .withStatusHistories(mutableListOf(referralStatusHistory))
+        .produce()
+    val sessionEntity =
+      SessionFactory()
+        .withAttendees(
+          mutableListOf(
+            AttendeeFactory()
+              .withReferral(referralEntity)
+              .withSession(
+                SessionFactory()
+                  .withProgrammeGroup(programmeGroupEntity)
+                  .withModuleSessionTemplate(moduleSessionTemplateEntity)
+                  .produce(),
+              ).produce(),
+          ),
+        ).withIsPlaceholder(false)
+        .withProgrammeGroup(programmeGroupEntity)
+        .withModuleSessionTemplate(moduleSessionTemplateEntity)
+        .produce()
+
+    sessionEntity.sessionFacilitators.add(
+      SessionFacilitatorEntity(facilitator, sessionEntity, REGULAR_FACILITATOR),
+    )
+
+    val programmeGroupMembershipEntity = ProgrammeGroupMembershipFactory().withReferral(referralEntity).produce()
+    val user = UserFactory().produce()
+    val scheduledStatusDescription =
+      ReferralStatusDescriptionEntityFactory()
+        .withReferralStatusType(SCHEDULED)
+        .produce()
+
+    every { sessionRepository.findById(any()) } returns Optional.of(sessionEntity)
+    every {
+      programmeGroupMembershipRepository.findByReferralAndGroupIdsIncludingDeleted(any(), any())
+    } returns programmeGroupMembershipEntity
+    every { sessionAttendanceOutcomeTypeRepository.findByCode(any()) } returns
+      SessionAttendanceNDeliusOutcomeEntityFactory().produce()
+    every { sessionRepository.save(any()) } returns sessionEntity
+    every { referralRepository.findById(referralId) } returns Optional.of(referralEntity)
+    every {
+      sessionRepository.findByProgrammeGroupIdAndReferralIdAndSessionType(
+        programmeGroupId = programmeGroupId,
+        referralId = referralId,
+        sessionType = ONE_TO_ONE,
+      )
+    } returns emptyList()
+    every { referralStatusDescriptionRepository.findByReferralStatusType(SCHEDULED) } returns scheduledStatusDescription
+    every { referralService.updateStatus(any(), any(), any(), any(), any()) } returns mockk()
+    every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
+    every { userService.getUserByUsernameOrNull(any()) } returns user
+
+    // When
+    val result = service.saveSessionAttendance(sessionId, sessionAttendance)
+
+    // Then
+    assertThat(result.responseMessage).isEqualTo("Attendance saved for session $sessionId")
+    verify(exactly = 1) {
+      referralService.updateStatus(
+        referral = referralEntity,
+        referralStatusDescriptionId = scheduledStatusDescription.id,
+        createdBy = UNKNOWN_USER_USERNAME,
+        forceUpdate = true,
+      )
+    }
+  }
+
+  @Test
+  fun `should not update referral status when saving attendance with non-ATTC outcome on a Pre-group ONE_TO_ONE session for referral with ON_PROGRAMME status if referral has another attended Pre-group ONE_TO_ONE session`() {
+    // Given
+    val sessionId = UUID.randomUUID()
+    val referralId = UUID.randomUUID()
+    val sessionAttendee = SessionAttendeeFactory().withReferralId(referralId).withOutcomeCode(UAAB).produce()
+    val sessionAttendance = SessionAttendanceFactory().withAttendees(listOf(sessionAttendee)).produce()
+    val facilitator = FacilitatorEntityFactory().produce()
+    val programmeGroupId = UUID.randomUUID()
+    val programmeGroupEntity =
+      ProgrammeGroupFactory()
+        .withId(programmeGroupId)
+        .withTreatmentManager(facilitator)
+        .produce()
+    val preGroupModule = ModuleEntityFactory().withName("Pre-group").produce()
+    val moduleSessionTemplateEntity =
+      ModuleSessionTemplateEntityFactory()
+        .withSessionType(ONE_TO_ONE)
+        .withModule(preGroupModule)
+        .withName("Pre-group 1")
+        .produce()
+    val onProgrammeStatusDescription =
+      ReferralStatusDescriptionEntityFactory()
+        .withReferralStatusType(ON_PROGRAMME)
+        .produce()
+    val referralStatusHistory =
+      ReferralStatusHistoryEntityFactory()
+        .produce(
+          referral = ReferralEntityFactory().produce(),
+          referralStatusDescription = onProgrammeStatusDescription,
+        )
+    val referralEntity =
+      ReferralEntityFactory()
+        .withId(referralId)
+        .withPersonForename("John")
+        .withPersonSurname("Smith")
+        .withStatusHistories(mutableListOf(referralStatusHistory))
+        .produce()
+    val sessionEntity =
+      SessionFactory()
+        .withAttendees(
+          mutableListOf(
+            AttendeeFactory()
+              .withReferral(referralEntity)
+              .withSession(
+                SessionFactory()
+                  .withProgrammeGroup(programmeGroupEntity)
+                  .withModuleSessionTemplate(moduleSessionTemplateEntity)
+                  .produce(),
+              ).produce(),
+          ),
+        ).withIsPlaceholder(false)
+        .withProgrammeGroup(programmeGroupEntity)
+        .withModuleSessionTemplate(moduleSessionTemplateEntity)
+        .produce()
+
+    sessionEntity.sessionFacilitators.add(
+      SessionFacilitatorEntity(facilitator, sessionEntity, REGULAR_FACILITATOR),
+    )
+
+    val programmeGroupMembershipEntity = ProgrammeGroupMembershipFactory().withReferral(referralEntity).produce()
+    val user = UserFactory().produce()
+
+    val attendedOutcome = SessionAttendanceNDeliusOutcomeEntityFactory().withCode(ATTC).produce()
+    val attendedSession = SessionFactory()
+      .withProgrammeGroup(programmeGroupEntity)
+      .withModuleSessionTemplate(moduleSessionTemplateEntity)
+      .produce()
+    val attendanceEntity = SessionAttendanceEntityFactory()
+      .withSession(attendedSession)
+      .withGroupMembership(programmeGroupMembershipEntity)
+      .withOutcomeType(attendedOutcome)
+      .produce()
+    attendedSession.attendances.add(attendanceEntity)
+
+    every { sessionRepository.findById(any()) } returns Optional.of(sessionEntity)
+    every {
+      programmeGroupMembershipRepository.findByReferralAndGroupIdsIncludingDeleted(any(), any())
+    } returns programmeGroupMembershipEntity
+    every { sessionAttendanceOutcomeTypeRepository.findByCode(any()) } returns
+      SessionAttendanceNDeliusOutcomeEntityFactory().produce()
+    every { sessionRepository.save(any()) } returns sessionEntity
+    every { referralRepository.findById(referralId) } returns Optional.of(referralEntity)
+    every {
+      sessionRepository.findByProgrammeGroupIdAndReferralIdAndSessionType(
+        programmeGroupId = programmeGroupId,
+        referralId = referralId,
+        sessionType = ONE_TO_ONE,
+      )
+    } returns listOf(attendedSession)
     every { telemetryService.logToAppInsights(any(), any(), any(), any(), any()) } returns Unit
     every { userService.getUserByUsernameOrNull(any()) } returns user
 

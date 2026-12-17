@@ -15,12 +15,11 @@ class OpenApiDocsTest : IntegrationTestBase() {
   }
 
   @Test
-  fun `open api docs redirect to correct page`() {
+  fun `swagger ui page is served`() {
     webTestClient.get()
-      .uri("/swagger-ui.html")
-      .accept(MediaType.APPLICATION_JSON)
+      .uri("/swagger-ui/index.html")
       .exchange()
-      .expectStatus().is3xxRedirection
-      .expectHeader().value("Location") { it.contains("/swagger-ui/index.html?configUrl=/v3/api-docs/swagger-config") }
+      .expectStatus().isOk
+      .expectHeader().contentTypeCompatibleWith(MediaType.TEXT_HTML)
   }
 }
