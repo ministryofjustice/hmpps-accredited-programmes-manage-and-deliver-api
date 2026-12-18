@@ -71,7 +71,7 @@ services:
       - "/var/run/docker.sock:/var/run/docker.sock"
 
   wiremock:
-    image: wiremock/wiremock:3.13.2
+    image: wiremock/wiremock:3.13.3
     networks:
       - hmpps
     restart: no
