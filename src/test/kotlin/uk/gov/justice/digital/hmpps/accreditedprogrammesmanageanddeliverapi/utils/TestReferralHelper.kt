@@ -178,22 +178,22 @@ class TestReferralHelper {
     )
 
     // Stub personal details
-    nDeliusApiStubs.stubPersonalDetailsResponseForCrn(
-      crn,
-      NDeliusPersonalDetailsFactory()
-        .withCrn(crn)
-        .withSex(CodeDescription(randomUppercaseString(), sex))
-        .withName(FullName(forename = personForename, surname = personSurname))
-        .withProbationDeliveryUnit(CodeDescription(randomUppercaseString(), reportingPdu))
-        .withTeam(CodeDescription(randomUppercaseString(), reportingTeam))
-        .apply { dateOfBirth?.let { withDateOfBirth(it) } }
-        .apply { regionName?.let { withRegionStrings(description = it) } }
-        .produce(),
-    )
+    val personalDetails = NDeliusPersonalDetailsFactory()
+      .withCrn(crn)
+      .withSex(CodeDescription(randomUppercaseString(), sex))
+      .withName(FullName(forename = personForename, surname = personSurname))
+      .withProbationDeliveryUnit(CodeDescription(randomUppercaseString(), reportingPdu))
+      .withTeam(CodeDescription(randomUppercaseString(), reportingTeam))
+      .apply { dateOfBirth?.let { withDateOfBirth(it) } }
+      .apply { regionName?.let { withRegionStrings(description = it) } }
+      .produce()
+    nDeliusApiStubs.stubPersonalDetailsResponseForCrn(crn, personalDetails)
 
-    // Stub requirement/licence condition validation for nDelius appointment creation
+    // Stub requirement/licence condition validation for nDelius appointment creation. The manager is in the same
+    // region as the probation practitioner, so the reporting location comes from the personal details above
     val validationResponse = NDeliusCaseRequirementOrLicenceConditionResponseFactory()
       .withEventNumber(findAndReferReferralDetails.eventNumber)
+      .withRegion(personalDetails.region.code, personalDetails.region.description)
       .produce()
     when (sourcedFrom) {
       ReferralEntitySourcedFrom.LICENCE_CONDITION -> nDeliusApiStubs.stubSuccessfulLicenceConditionManagerResponse(

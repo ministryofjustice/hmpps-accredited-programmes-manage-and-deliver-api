@@ -7,21 +7,24 @@ import io.mockk.every
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.FeatureFlag.REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.FeatureFlag
 
 class FeatureFlagServiceTest {
   private val fliptClient: FliptClient = mockk()
   private val featureFlagService = FeatureFlagService(fliptClient)
 
+  // A stand-in flag, so these tests don't depend on which flags are in FeatureFlag at the time
+  private val flag: FeatureFlag = mockk { every { key } returns "test-flag" }
+
   @Test
   fun `isEnabled should return true when the flag is enabled in Flipt`() {
     // Given
     every {
-      fliptClient.evaluateBoolean("referral-location-use-requirement-manager", "referral-location-use-requirement-manager", emptyMap())
-    } returns BooleanEvaluationResponse.builder().enabled(true).flagKey("referral-location-use-requirement-manager").build()
+      fliptClient.evaluateBoolean("test-flag", "test-flag", emptyMap())
+    } returns BooleanEvaluationResponse.builder().enabled(true).flagKey("test-flag").build()
 
     // When
-    val result = featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)
+    val result = featureFlagService.isEnabled(flag)
 
     // Then
     assertThat(result).isTrue()
@@ -31,11 +34,11 @@ class FeatureFlagServiceTest {
   fun `isEnabled should return false when the flag is disabled in Flipt`() {
     // Given
     every {
-      fliptClient.evaluateBoolean("referral-location-use-requirement-manager", "referral-location-use-requirement-manager", emptyMap())
-    } returns BooleanEvaluationResponse.builder().enabled(false).flagKey("referral-location-use-requirement-manager").build()
+      fliptClient.evaluateBoolean("test-flag", "test-flag", emptyMap())
+    } returns BooleanEvaluationResponse.builder().enabled(false).flagKey("test-flag").build()
 
     // When
-    val result = featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)
+    val result = featureFlagService.isEnabled(flag)
 
     // Then
     assertThat(result).isFalse()
@@ -49,7 +52,7 @@ class FeatureFlagServiceTest {
     } throws FliptException.EvaluationException("invalid request: failed to get flag information")
 
     // When
-    val result = featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)
+    val result = featureFlagService.isEnabled(flag)
 
     // Then
     assertThat(result).isFalse()
@@ -58,7 +61,7 @@ class FeatureFlagServiceTest {
   @Test
   fun `isEnabled should return false when Flipt isn't configured`() {
     // When
-    val result = FeatureFlagService(fliptClient = null).isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)
+    val result = FeatureFlagService(fliptClient = null).isEnabled(flag)
 
     // Then
     assertThat(result).isFalse()

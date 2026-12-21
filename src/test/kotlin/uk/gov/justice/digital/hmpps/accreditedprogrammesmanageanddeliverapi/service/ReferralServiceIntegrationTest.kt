@@ -14,7 +14,6 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.OffenceCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CodeDescription
@@ -47,7 +46,6 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.fact
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralLdcHistoryFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralStatusHistoryEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.FeatureFlag.REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ALLOCATION
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ASSESSMENT
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.ON_PROGRAMME
@@ -711,6 +709,16 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       .withEventNumber(1)
       .produce()
 
+    @BeforeEach
+    fun beforeEach() {
+      // Every test here uses the same licence condition, so replace any manager an earlier test stubbed for it. Without
+      // a manager the reporting location comes from the probation practitioner
+      nDeliusApiStubs.stubNotFoundLicenceConditionManagerResponse(
+        referralDetails.personReference,
+        referralDetails.sourcedFromReference,
+      )
+    }
+
     @Test
     fun `createReferral should create a Referral, its Status History, and Reporting Location`() {
       //    Given
@@ -988,9 +996,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `createReferral should take the reporting location PDU, team and region from the licence condition manager when the flag is enabled and they're in a different region`() {
+    fun `createReferral should take the reporting location PDU, team and region from the licence condition manager when they're in a different region`() {
       // Given
-      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
       oasysApiStubs.stubNotFoundPniResponse(referralDetails.personReference)
       nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
         referralDetails.personReference,
@@ -1018,9 +1025,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `createReferral should take the reporting location from the probation practitioner when the flag is enabled but the licence condition manager is in the same region`() {
+    fun `createReferral should take the reporting location from the probation practitioner when the licence condition manager is in the same region`() {
       // Given
-      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
       oasysApiStubs.stubNotFoundPniResponse(referralDetails.personReference)
       nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
         referralDetails.personReference,
@@ -1048,9 +1054,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `createReferral should take the reporting location from the probation practitioner when the flag is enabled but the licence condition can't be found`() {
+    fun `createReferral should take the reporting location from the probation practitioner when the licence condition can't be found`() {
       // Given
-      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
       oasysApiStubs.stubNotFoundPniResponse(referralDetails.personReference)
       nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
         referralDetails.personReference,
@@ -1159,6 +1164,15 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
           .withRegion(CodeDescription("NEW_REGION_CODE", "NEW_REGION_DESCRIPTION"))
           .produce(),
       )
+      // The licence condition manager is in the same region as the probation practitioner, so the new location comes
+      // from the personal details
+      nDeliusApiStubs.stubSuccessfulLicenceConditionManagerResponse(
+        referral.crn,
+        referral.eventId!!,
+        NDeliusCaseRequirementOrLicenceConditionResponseFactory()
+          .withRegion("NEW_REGION_CODE", "NEW_REGION_DESCRIPTION")
+          .produce(),
+      )
       nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
         referral.crn,
         referral.eventNumber,
@@ -1175,7 +1189,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `refreshPersonalDetailsForReferral takes the reporting location PDU, team and region from the requirement manager when the flag is enabled and they're in a different region`() = runTest {
+    fun `refreshPersonalDetailsForReferral takes the reporting location PDU, team and region from the requirement manager when they're in a different region`() = runTest {
       // Given
       val referral = testReferralHelper.createReferral(
         sourcedFrom = ReferralEntitySourcedFrom.REQUIREMENT,
@@ -1183,7 +1197,6 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
         reportingPdu = "OLD_PDU",
         regionName = "OLD_REGION",
       )
-      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
       oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
       nDeliusApiStubs.stubPersonalDetailsResponse(
         NDeliusPersonalDetailsFactory()
@@ -1221,7 +1234,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the flag is enabled but the requirement manager is in the same region`() = runTest {
+    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the requirement manager is in the same region`() = runTest {
       // Given
       val referral = testReferralHelper.createReferral(
         sourcedFrom = ReferralEntitySourcedFrom.REQUIREMENT,
@@ -1229,7 +1242,6 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
         reportingPdu = "OLD_PDU",
         regionName = "OLD_REGION",
       )
-      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
       oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
       nDeliusApiStubs.stubPersonalDetailsResponse(
         NDeliusPersonalDetailsFactory()
@@ -1267,7 +1279,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the flag is enabled but the requirement can't be found`() = runTest {
+    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the requirement can't be found`() = runTest {
       // Given
       val referral = testReferralHelper.createReferral(
         sourcedFrom = ReferralEntitySourcedFrom.REQUIREMENT,
@@ -1275,7 +1287,6 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
         reportingPdu = "OLD_PDU",
         regionName = "OLD_REGION",
       )
-      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
       oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
       nDeliusApiStubs.stubPersonalDetailsResponse(
         NDeliusPersonalDetailsFactory()
@@ -1305,11 +1316,10 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the flag is enabled but the referral has no sourcedFrom`() = runTest {
+    fun `refreshPersonalDetailsForReferral takes the reporting location from the probation practitioner when the referral has no sourcedFrom`() = runTest {
       // Given
       val referral = ReferralEntityFactory().withSourcedFrom(null).produce()
       testDataGenerator.createReferralWithStatusHistory(referral)
-      whenever(featureFlagService.isEnabled(REFERRAL_LOCATION_USE_REQUIREMENT_MANAGER)).thenReturn(true)
       oasysApiStubs.stubSuccessfulPniResponse(referral.crn)
       nDeliusApiStubs.stubPersonalDetailsResponse(
         NDeliusPersonalDetailsFactory()
