@@ -341,10 +341,10 @@ confirm it is SAR-able and the collator can render it.
 
 Interactive API documentation is available via Swagger UI:
 
-- **Dev
-  **: [API Documentation](https://accredited-programmes-manage-and-deliver-api-dev.hmpps.service.justice.gov.uk/swagger-ui/index.html)
-- **Preprod
-  **: [API Documentation](https://accredited-programmes-manage-and-deliver-api-preprod.hmpps.service.justice.gov.uk/swagger-ui/index.html)
+- **Dev**: [API documentation](https://accredited-programmes-manage-and-deliver-api-dev.hmpps.service.justice.gov.uk/swagger-ui/index.html)
+- **Preprod**: [API documentation](https://accredited-programmes-manage-and-deliver-api-preprod.hmpps.service.justice.gov.uk/swagger-ui/index.html)
+
+The OpenAPI specification is also available as JSON at `/v3/api-docs`.
 
 ## Dependencies
 
