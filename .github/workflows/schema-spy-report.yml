@@ -37,7 +37,7 @@ jobs:
         run: |
           export JAVA_OPTS="${{ inputs.java_options }}"
            ./gradlew initialiseDatabase
-      - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/database_schema_report@90bdfa991e9944e4997eba4c1f2709d21ec807ea # v1
+      - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/database_schema_report@8cbe7e9a1468815373725a303e5b61e498fecd3c # v1
         with:
           database_name: postgres
           schema: public
