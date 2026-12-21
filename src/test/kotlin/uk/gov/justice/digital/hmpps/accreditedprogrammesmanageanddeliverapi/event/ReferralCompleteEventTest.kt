@@ -2,7 +2,6 @@ package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.eve
 
 import com.fasterxml.jackson.module.kotlin.readValue
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.within
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.matches
 import org.awaitility.kotlin.untilCallTo
@@ -34,7 +33,6 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.serv
 import java.time.Duration.ofMillis
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 class ReferralCompleteEventTest(
@@ -127,7 +125,8 @@ class ReferralCompleteEventTest(
 
     assertThat(response).isNotNull
     assertThat(response.licReqId).isEqualTo(referral.eventId)
-    assertThat(response.licReqCompletedAt).isCloseTo(postProgrammeSession.startsAt, within(1, ChronoUnit.SECONDS))
+    // The review was booked for a week ago and then moved, so Delius gets the date it was first scheduled for
+    assertThat(response.licReqCompletedAt).isEqualTo(scheduleSessionRequest.startDate.atTime(10, 0))
     assertThat(response.sourcedFromEntityType).isEqualTo(referral.sourcedFrom)
   }
 
@@ -255,7 +254,9 @@ class ReferralCompleteEventTest(
 
     assertThat(response).isNotNull
     assertThat(response.licReqId).isEqualTo(referral1.eventId)
-    assertThat(response.licReqCompletedAt).isCloseTo(postProgrammeSession.startsAt, within(1, ChronoUnit.SECONDS))
+    // Referral 1's own review was booked for a week ago and then moved, so Delius gets the date it was first
+    // scheduled for, not the date of referral 2's review
+    assertThat(response.licReqCompletedAt).isEqualTo(scheduleSessionRequest.startDate.atTime(10, 0))
     assertThat(response.sourcedFromEntityType).isEqualTo(referral1.sourcedFrom)
   }
 }

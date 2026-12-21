@@ -138,8 +138,18 @@ class ReferralStatusService(
     if (!attended || !complied) {
       throw BusinessException("Referral $referralId did not attend or comply with the post-programme review session")
     }
-    // Requirement or Licence-condition is completed on the date the post programme review session happened
-    val completedAt = postProgrammeReviewSession.startsAt
+    // Delius terminates the requirement or licence condition on this date: the date the person's first booked
+    // post-programme review in this group was scheduled for, before any re-arranging, or the date the review took
+    // place if that was earlier (e.g. it was brought forward). Catch-ups and reviews booked later never count, and a
+    // deleted review drops out so the next one booked is used. Reviews booked before original dates were recorded use
+    // their current date.
+    val firstBookedPostProgrammeReview = currentGroupMembership.programmeGroup.sessions
+      .filter { it.moduleSessionTemplate.module.isPostProgrammeModule() && !it.isPlaceholder && !it.isCatchup }
+      .filter { session -> session.attendees.any { it.referralId == referralId } }
+      .minWithOrNull(compareBy { it.createdAt })
+    val firstScheduledFor = firstBookedPostProgrammeReview?.let { it.originalStartsAt ?: it.startsAt }
+      ?: postProgrammeReviewSession.startsAt
+    val completedAt = minOf(firstScheduledFor, postProgrammeReviewSession.startsAt)
 
     return ReferralCompletionData(
       licReqId = eventId,

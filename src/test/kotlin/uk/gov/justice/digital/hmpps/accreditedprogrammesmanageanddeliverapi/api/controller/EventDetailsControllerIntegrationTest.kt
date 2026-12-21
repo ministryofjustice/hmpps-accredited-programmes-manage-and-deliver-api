@@ -16,11 +16,18 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.eventDetails.ReferralCompletionData
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.eventDetails.ReferralStartData
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AmOrPm
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.RemoveFromGroupRequest
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.RescheduleSessionRequest
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.ScheduleSessionRequest
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.SessionScheduleType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.SessionTime
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.session.EditSessionDateAndTimeResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.CreateGroupTeamMemberType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.FullName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.ProbationPractitioner
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ProgrammeGroupEntity
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntity
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.SessionEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionAttendanceNDeliusCode
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.NDeliusPersonalDetailsFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.CreateGroupTeamMemberFactory
@@ -28,6 +35,8 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.inte
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ALLOCATION
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ASSESSMENT
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusDescriptionRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ProgrammeGroupMembershipService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ScheduleService
 import java.time.LocalDate
 import java.util.UUID
@@ -39,6 +48,12 @@ class EventDetailsControllerIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var scheduleService: ScheduleService
+
+  @Autowired
+  private lateinit var sessionRepository: SessionRepository
+
+  @Autowired
+  private lateinit var programmeGroupMembershipService: ProgrammeGroupMembershipService
 
   @Nested
   inner class GetStatusChangeDetails {
@@ -214,7 +229,7 @@ class EventDetailsControllerIntegrationTest : IntegrationTestBase() {
 
       assertThat(response).isNotNull
       assertThat(response.licReqId).isEqualTo(referral.eventId)
-      assertThat(response.licReqCompletedAt).isNotNull()
+      assertThat(response.licReqCompletedAt).isEqualTo(LocalDate.now().plusDays(1).atTime(10, 0))
       assertThat(response.sourcedFromEntityType).isEqualTo(referral.sourcedFrom)
     }
 
@@ -375,9 +390,206 @@ class EventDetailsControllerIntegrationTest : IntegrationTestBase() {
 
       assertThat(response).isNotNull
       assertThat(response.licReqId).isEqualTo(referral.eventId)
-      assertThat(response.licReqCompletedAt).isNotNull()
+      // The second review was booked after the first, so the date the first was scheduled for is still used
+      assertThat(response.licReqCompletedAt).isEqualTo(LocalDate.now().plusDays(1).atTime(10, 0))
       assertThat(response.sourcedFromEntityType).isEqualTo(referral.sourcedFrom)
     }
+
+    @Test
+    fun `should use the date the post-programme review was first scheduled for when it is re-arranged to a later date`() {
+      // Given
+      val group = testGroupHelper.createGroup()
+      val referral = testReferralHelper.createReferral()
+      testGroupHelper.allocateToGroup(group, referral)
+      val firstScheduledFor = LocalDate.now().plusDays(3)
+      val postProgrammeReview = schedulePostProgrammeReview(group, referral, firstScheduledFor)
+      rearrangeSession(postProgrammeReview, firstScheduledFor.plusDays(2))
+      recordAttendance(postProgrammeReview, referral, SessionAttendanceNDeliusCode.ATTC)
+
+      // When
+      val response = getCompletionData(referral)
+
+      // Then
+      assertThat(response.licReqCompletedAt).isEqualTo(firstScheduledFor.atTime(10, 0))
+    }
+
+    @Test
+    fun `should use the date the post-programme review took place when it is brought forward`() {
+      // Given
+      val group = testGroupHelper.createGroup()
+      val referral = testReferralHelper.createReferral()
+      testGroupHelper.allocateToGroup(group, referral)
+      val tookPlaceOn = LocalDate.now().plusDays(3)
+      val postProgrammeReview = schedulePostProgrammeReview(group, referral, tookPlaceOn.plusDays(7))
+      rearrangeSession(postProgrammeReview, tookPlaceOn)
+      recordAttendance(postProgrammeReview, referral, SessionAttendanceNDeliusCode.ATTC)
+
+      // When
+      val response = getCompletionData(referral)
+
+      // Then
+      assertThat(response.licReqCompletedAt).isEqualTo(tookPlaceOn.atTime(10, 0))
+    }
+
+    @Test
+    fun `should use the next booked post-programme review when the first one is deleted`() {
+      // Given
+      nDeliusApiStubs.stubSuccessfulDeleteAppointmentsResponse()
+      val group = testGroupHelper.createGroup()
+      val referral = testReferralHelper.createReferral()
+      testGroupHelper.allocateToGroup(group, referral)
+      val firstPostProgrammeReview = schedulePostProgrammeReview(group, referral, LocalDate.now().plusDays(3))
+      val nextScheduledFor = LocalDate.now().plusDays(10)
+      val nextPostProgrammeReview = schedulePostProgrammeReview(group, referral, nextScheduledFor)
+      performRequestAndExpectStatusNoBody(
+        httpMethod = HttpMethod.DELETE,
+        uri = "/session/${firstPostProgrammeReview.id}",
+        expectedResponseStatus = HttpStatus.OK.value(),
+      )
+      recordAttendance(nextPostProgrammeReview, referral, SessionAttendanceNDeliusCode.ATTC)
+
+      // When
+      val response = getCompletionData(referral)
+
+      // Then
+      assertThat(response.licReqCompletedAt).isEqualTo(nextScheduledFor.atTime(10, 0))
+    }
+
+    @Test
+    fun `should use the date the missed post-programme review was scheduled for when the person completes at a catch-up`() {
+      // Given
+      val group = testGroupHelper.createGroup()
+      val referral = testReferralHelper.createReferral()
+      testGroupHelper.allocateToGroup(group, referral)
+      val firstScheduledFor = LocalDate.now().plusDays(3)
+      val postProgrammeReview = schedulePostProgrammeReview(group, referral, firstScheduledFor)
+      recordAttendance(postProgrammeReview, referral, SessionAttendanceNDeliusCode.UAAB)
+      val catchUp =
+        schedulePostProgrammeReview(group, referral, firstScheduledFor.plusDays(7), SessionScheduleType.CATCH_UP)
+      recordAttendance(catchUp, referral, SessionAttendanceNDeliusCode.ATTC)
+
+      // When
+      val response = getCompletionData(referral)
+
+      // Then
+      assertThat(response.licReqCompletedAt).isEqualTo(firstScheduledFor.atTime(10, 0))
+    }
+
+    @Test
+    fun `should only use post-programme reviews in the group the person completes`() {
+      // Given a review in the person's first group whose date has passed, so removing them from the group keeps it
+      nDeliusApiStubs.stubSuccessfulDeleteAppointmentsResponse()
+      val referral = testReferralHelper.createReferral()
+      val firstGroup = testGroupHelper.createGroup()
+      testGroupHelper.allocateToGroup(firstGroup, referral)
+      schedulePostProgrammeReview(firstGroup, referral, LocalDate.now().minusDays(7))
+      programmeGroupMembershipService.removeReferralFromGroup(
+        referral.id!!,
+        firstGroup.id!!,
+        "AUTH_USER",
+        RemoveFromGroupRequest(
+          referralStatusDescriptionId = referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ALLOCATION)!!.id,
+          additionalDetails = null,
+        ),
+      )
+
+      // And a review in the group they complete
+      val secondGroup = testGroupHelper.createGroup()
+      testGroupHelper.allocateToGroup(secondGroup, referral)
+      val secondGroupScheduledFor = LocalDate.now().plusDays(3)
+      val secondGroupPostProgrammeReview = schedulePostProgrammeReview(secondGroup, referral, secondGroupScheduledFor)
+      recordAttendance(secondGroupPostProgrammeReview, referral, SessionAttendanceNDeliusCode.ATTC)
+
+      // When
+      val response = getCompletionData(referral)
+
+      // Then
+      assertThat(response.licReqCompletedAt).isEqualTo(secondGroupScheduledFor.atTime(10, 0))
+    }
+
+    @Test
+    fun `should use the current date of a post-programme review booked before original dates were recorded`() {
+      // Given a review with no original date, like those booked before it was recorded, that is then re-arranged
+      val group = testGroupHelper.createGroup()
+      val referral = testReferralHelper.createReferral()
+      testGroupHelper.allocateToGroup(group, referral)
+      val postProgrammeReview = schedulePostProgrammeReview(group, referral, LocalDate.now().plusDays(3))
+      sessionRepository.save(sessionRepository.findById(postProgrammeReview.id!!).get().apply { originalStartsAt = null })
+      val rearrangedTo = LocalDate.now().plusDays(5)
+      rearrangeSession(postProgrammeReview, rearrangedTo)
+      recordAttendance(postProgrammeReview, referral, SessionAttendanceNDeliusCode.ATTC)
+
+      // When
+      val response = getCompletionData(referral)
+
+      // Then
+      assertThat(response.licReqCompletedAt).isEqualTo(rearrangedTo.atTime(10, 0))
+    }
+
+    private fun schedulePostProgrammeReview(
+      group: ProgrammeGroupEntity,
+      referral: ReferralEntity,
+      startDate: LocalDate,
+      sessionScheduleType: SessionScheduleType = SessionScheduleType.SCHEDULED,
+    ): SessionEntity {
+      val postProgrammeReviewTemplate = accreditedProgrammeTemplateRepository.getBuildingChoicesTemplate()
+        .modules.first { it.name == "Post-programme reviews" }
+        .sessionTemplates.first()
+
+      return scheduleService.scheduleSession(
+        group.id!!,
+        ScheduleSessionRequest(
+          sessionTemplateId = postProgrammeReviewTemplate.id!!,
+          referralIds = listOf(referral.id!!),
+          facilitators = listOf(
+            CreateGroupTeamMemberFactory().withTeamMemberType(CreateGroupTeamMemberType.REGULAR_FACILITATOR).produce(),
+          ),
+          startDate = startDate,
+          startTime = SessionTime(hour = 10, minutes = 0, amOrPm = AmOrPm.AM),
+          endTime = SessionTime(hour = 11, minutes = 30, amOrPm = AmOrPm.AM),
+          sessionScheduleType = sessionScheduleType,
+        ),
+      )
+    }
+
+    private fun rearrangeSession(session: SessionEntity, newDate: LocalDate) {
+      performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.PUT,
+        uri = "/session/${session.id}/reschedule",
+        returnType = object : ParameterizedTypeReference<EditSessionDateAndTimeResponse>() {},
+        body = RescheduleSessionRequest(
+          sessionStartDate = newDate,
+          sessionStartTime = SessionTime(hour = 10, minutes = 0, amOrPm = AmOrPm.AM),
+          sessionEndTime = SessionTime(hour = 11, minutes = 30, amOrPm = AmOrPm.AM),
+          rescheduleOtherSessions = false,
+        ),
+        expectedResponseStatus = HttpStatus.OK.value(),
+      )
+    }
+
+    private fun recordAttendance(
+      session: SessionEntity,
+      referral: ReferralEntity,
+      outcomeCode: SessionAttendanceNDeliusCode,
+    ) {
+      performRequestAndExpectStatusWithBody(
+        httpMethod = HttpMethod.POST,
+        uri = "/session/${session.id}/attendance",
+        returnType = object : ParameterizedTypeReference<SessionAttendance>() {},
+        body = SessionAttendance(
+          attendees = listOf(
+            SessionAttendee(referralId = referral.id!!, outcomeCode = outcomeCode, sessionNotes = "Session notes"),
+          ),
+        ),
+        expectedResponseStatus = HttpStatus.CREATED.value(),
+      )
+    }
+
+    private fun getCompletionData(referral: ReferralEntity): ReferralCompletionData = performRequestAndExpectOk(
+      httpMethod = HttpMethod.GET,
+      uri = "/referral/${referral.id}/completion-data",
+      returnType = object : ParameterizedTypeReference<ReferralCompletionData>() {},
+    )
   }
 
   @Nested

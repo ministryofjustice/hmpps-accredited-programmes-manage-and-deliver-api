@@ -10,7 +10,7 @@ data class ReferralCompletionData(
   @Schema(description = "The ID of the requirement or licence-condition associated with this referral", required = true)
   val licReqId: String,
   @Schema(
-    description = "The date and time at which the requirement was completed",
+    description = "The date and time the person's first post-programme review was scheduled for, before any re-arranging, or the date and time it took place if that was earlier. This should be used as the termination date for the requirement/licence condition",
     required = true,
     example = "2025-04-01T09:30:00.000Z",
   )

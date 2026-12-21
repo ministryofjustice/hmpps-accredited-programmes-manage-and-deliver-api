@@ -58,6 +58,10 @@ class SessionEntity(
   @Column(name = "ends_at")
   var endsAt: LocalDateTime,
 
+  // The start date and time the session was booked for. Re-arranging the session never changes it.
+  @Column(name = "original_starts_at")
+  var originalStartsAt: LocalDateTime? = null,
+
   @OneToMany(orphanRemoval = true, fetch = FetchType.LAZY, cascade = [CascadeType.ALL], mappedBy = "id.session")
   var sessionFacilitators: MutableSet<SessionFacilitatorEntity> = mutableSetOf(),
 

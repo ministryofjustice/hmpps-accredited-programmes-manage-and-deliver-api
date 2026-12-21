@@ -185,6 +185,7 @@ class ScheduleServiceTest {
     assertThat(result.moduleSessionTemplate).isEqualTo(sessionTemplate)
     assertThat(result.attendees).hasSize(1)
     assertThat(result.attendees.first().referral).isEqualTo(referral)
+    assertThat(result.originalStartsAt).isEqualTo(result.startsAt)
   }
 
   @Test
