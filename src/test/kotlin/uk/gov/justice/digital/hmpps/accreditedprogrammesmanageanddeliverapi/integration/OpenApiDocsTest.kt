@@ -12,6 +12,10 @@ class OpenApiDocsTest : IntegrationTestBase() {
       .accept(MediaType.APPLICATION_JSON)
       .exchange()
       .expectStatus().isOk
+      .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
+      .expectBody()
+      .jsonPath("$.openapi").isNotEmpty
+      .jsonPath("$.paths").isNotEmpty
   }
 
   @Test

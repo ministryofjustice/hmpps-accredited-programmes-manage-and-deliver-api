@@ -9,6 +9,9 @@ plugins {
   id("io.sentry.jvm.gradle") version "6.29.0"
 }
 
+extra["spring-framework.version"] = "7.1.1"
+extra["tomcat.version"] = "11.0.30"
+
 dependencies {
   val shedLockVersion = "7.12.0"
   implementation("uk.gov.justice.service.hmpps:hmpps-kotlin-spring-boot-starter:3.1.0")
