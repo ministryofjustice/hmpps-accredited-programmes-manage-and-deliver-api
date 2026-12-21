@@ -17,4 +17,13 @@ class OpenApiDocsTest : IntegrationTestBase() {
       .jsonPath("$.openapi").isNotEmpty
       .jsonPath("$.paths").isNotEmpty
   }
+
+  @Test
+  fun `swagger ui page is served`() {
+    webTestClient.get()
+      .uri("/swagger-ui/index.html")
+      .exchange()
+      .expectStatus().isOk
+      .expectHeader().contentTypeCompatibleWith(MediaType.TEXT_HTML)
+  }
 }
