@@ -1,6 +1,9 @@
 package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service
 
 import com.fasterxml.jackson.module.kotlin.readValue
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import io.kotest.matchers.throwable.shouldHaveMessage
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -63,6 +66,8 @@ import java.time.Duration.ofMillis
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 class ReferralServiceIntegrationTest : IntegrationTestBase() {
   @Autowired
@@ -1075,6 +1080,38 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
       assertThat(reportingLocation.pduName).isEqualTo(personalDetails.probationDeliveryUnit.description)
       assertThat(reportingLocation.reportingTeam).isEqualTo(personalDetails.team.description)
       assertThat(reportingLocation.regionName).isEqualTo(personalDetails.region.description)
+    }
+
+    @Test
+    fun `createReferral should return the same referral when it's called twice at once for the same licence condition`() {
+      // Given a slow PNI response, so the second call checks for the referral before the first has saved it
+      wiremock.stubFor(
+        get(urlEqualTo("/assessments/pni/${referralDetails.personReference}?community=true"))
+          .willReturn(
+            aResponse()
+              .withStatus(200)
+              .withHeader("Content-Type", "application/json")
+              .withBody(objectMapper.writeValueAsString(PniResponseFactory().produce()))
+              .withFixedDelay(1000),
+          ),
+      )
+      nDeliusApiStubs.stubSuccessfulSentenceInformationResponse(
+        referralDetails.personReference,
+        1,
+        NDeliusSentenceResponseFactory().produce(),
+      )
+
+      // When
+      val executor = Executors.newFixedThreadPool(2)
+      val referrals = try {
+        List(2) { executor.submit(Callable { referralService.createReferral(referralDetails) }) }.map { it.get() }
+      } finally {
+        executor.shutdown()
+      }
+
+      // Then
+      assertThat(referrals.map { it.id }.distinct()).hasSize(1)
+      assertThat(referralRepository.findByCrn(referralDetails.personReference)).hasSize(1)
     }
   }
 

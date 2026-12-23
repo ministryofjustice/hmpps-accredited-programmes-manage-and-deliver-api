@@ -2,14 +2,22 @@ package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.eve
 
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.matches
+import org.awaitility.kotlin.untilAsserted
 import org.awaitility.kotlin.untilCallTo
 import org.awaitility.kotlin.withPollDelay
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CodeDescription
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.FullName
@@ -32,6 +40,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.fact
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.ProgrammeGroupFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.ProgrammeGroupMembershipFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.FeatureFlag.CREATE_REFERRALS_FROM_PROBATION_CASE_EVENTS
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ALLOCATION
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.AWAITING_ASSESSMENT
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.FacilitatorRepository
@@ -1053,5 +1062,165 @@ class DomainEventsListenerIntegrationTest : IntegrationTestBase() {
     // Then
     assertThat(result).isEmpty()
     assertThat(resultMessageHistoryList).isEmpty()
+  }
+
+  @Nested
+  inner class ReferralCreatedFromProbationCaseEvent {
+
+    private val requirementId = "2500812305"
+
+    @BeforeEach
+    fun beforeEach() {
+      whenever(featureFlagService.isEnabled(CREATE_REFERRALS_FROM_PROBATION_CASE_EVENTS)).thenReturn(true)
+    }
+
+    @Test
+    fun `should create a referral from a Building Choices requirement without calling Find and Refer`() {
+      // Given
+      val event = DomainEventsMessageFactory()
+        .withEventType("probation-case.requirement.created")
+        .withDetailUrl(null)
+        .withPersonReference(PersonReference.fromCrn(crn))
+        .withAdditionalInformation(
+          mapOf(
+            "requirementID" to requirementId,
+            "requirementMainType" to "Court - Accredited Programme",
+            "requirementSubType" to "Building Choices",
+            "eventNumber" to eventNumber.toString(),
+          ),
+        )
+        .produce()
+
+      // When
+      domainEventsQueueConfig.sendDomainEvent(event)
+
+      // Then
+      await untilCallTo { referralRepository.findByCrn(crn) } matches { it?.size == 1 }
+      val referral = referralRepository.findByCrn(crn).single()
+      assertThat(referral.sourcedFrom).isEqualTo(ReferralEntitySourcedFrom.REQUIREMENT)
+      assertThat(referral.eventId).isEqualTo(requirementId)
+      assertThat(referral.eventNumber).isEqualTo(eventNumber)
+      assertThat(referral.interventionName).isEqualTo("Building Choices")
+      assertThat(referral.interventionType).isEqualTo(InterventionType.ACP)
+      assertThat(referral.setting).isEqualTo(SettingType.COMMUNITY)
+      assertThat(messageHistoryRepository.findByReferral(referral).map { it.eventType })
+        .containsExactly("probation-case.requirement.created")
+      wiremock.verify(0, getRequestedFor(urlPathMatching("/referral/.*")))
+    }
+
+    @Test
+    fun `should create a referral from a Building Choices licence condition`() {
+      // Given
+      val event = DomainEventsMessageFactory()
+        .withEventType("probation-case.licence-condition.created")
+        .withDetailUrl(null)
+        .withPersonReference(PersonReference.fromCrn(crn))
+        .withAdditionalInformation(
+          mapOf(
+            "licconditionId" to "2500782763",
+            "licconditionMainType" to "Licence - Accredited Programme",
+            "licconditionSubType" to "Building Choices",
+            "eventNumber" to eventNumber.toString(),
+          ),
+        )
+        .produce()
+
+      // When
+      domainEventsQueueConfig.sendDomainEvent(event)
+
+      // Then
+      await untilCallTo { referralRepository.findByCrn(crn) } matches { it?.size == 1 }
+      val referral = referralRepository.findByCrn(crn).single()
+      assertThat(referral.sourcedFrom).isEqualTo(ReferralEntitySourcedFrom.LICENCE_CONDITION)
+      assertThat(referral.eventId).isEqualTo("2500782763")
+      assertThat(referral.eventNumber).isEqualTo(eventNumber)
+      assertThat(messageHistoryRepository.findByReferral(referral).map { it.eventType })
+        .containsExactly("probation-case.licence-condition.created")
+    }
+
+    @Test
+    fun `should ignore a Building Choices requirement when the flag is off`() {
+      // Given
+      whenever(featureFlagService.isEnabled(CREATE_REFERRALS_FROM_PROBATION_CASE_EVENTS)).thenReturn(false)
+      val event = DomainEventsMessageFactory()
+        .withEventType("probation-case.requirement.created")
+        .withDetailUrl(null)
+        .withPersonReference(PersonReference.fromCrn(crn))
+        .withAdditionalInformation(
+          mapOf(
+            "requirementID" to requirementId,
+            "requirementMainType" to "Court - Accredited Programme",
+            "requirementSubType" to "Building Choices",
+            "eventNumber" to eventNumber.toString(),
+          ),
+        )
+        .produce()
+
+      // When
+      domainEventsQueueConfig.sendDomainEvent(event)
+
+      // Then the handler has checked the flag and saved nothing
+      await untilAsserted { verify(featureFlagService).isEnabled(CREATE_REFERRALS_FROM_PROBATION_CASE_EVENTS) }
+      assertThat(messageHistoryRepository.findAll()).isEmpty()
+      assertThat(referralRepository.findByCrn(crn)).isEmpty()
+    }
+
+    @ParameterizedTest(name = "probation case event first: {0}")
+    @ValueSource(booleans = [true, false])
+    fun `should create one referral, linked to both events, when Find and Refer's event for the same requirement also arrives`(
+      probationCaseEventFirst: Boolean,
+    ) {
+      // Given Find and Refer has a referral for the same requirement
+      wiremock.stubFor(
+        get(urlEqualTo("/referral/$sourceReferralId"))
+          .willReturn(
+            aResponse()
+              .withStatus(200)
+              .withHeader("Content-Type", "application/json")
+              .withBody(
+                objectMapper.writeValueAsString(
+                  FindAndReferReferralDetailsFactory()
+                    .withReferralId(sourceReferralId)
+                    .withPersonReference(crn)
+                    .withSourcedFromReferenceType(ReferralEntitySourcedFrom.REQUIREMENT)
+                    .withSourcedFromReference(requirementId)
+                    .withEventNumber(eventNumber)
+                    .produce(),
+                ),
+              ),
+          ),
+      )
+      val probationCaseEvent = DomainEventsMessageFactory()
+        .withEventType("probation-case.requirement.created")
+        .withDetailUrl(null)
+        .withPersonReference(PersonReference.fromCrn(crn))
+        .withAdditionalInformation(
+          mapOf(
+            "requirementID" to requirementId,
+            "requirementMainType" to "Court - Accredited Programme",
+            "requirementSubType" to "Building Choices",
+            "eventNumber" to eventNumber.toString(),
+          ),
+        )
+        .produce()
+      val findAndReferEvent = DomainEventsMessageFactory()
+        .withEventType("interventions.community-referral.created")
+        .withDetailUrl("http://find-and-refer/referral/$sourceReferralId")
+        .withPersonReference(PersonReference.fromCrn(crn))
+        .produce()
+      val events =
+        if (probationCaseEventFirst) listOf(probationCaseEvent, findAndReferEvent) else listOf(findAndReferEvent, probationCaseEvent)
+
+      // When
+      events.forEachIndexed { index, event ->
+        domainEventsQueueConfig.sendDomainEvent(event)
+        await untilCallTo { messageHistoryRepository.findAll() } matches { it?.size == index + 1 }
+      }
+
+      // Then
+      val referral = referralRepository.findByCrn(crn).single()
+      assertThat(messageHistoryRepository.findByReferral(referral).map { it.eventType })
+        .containsExactlyInAnyOrder("probation-case.requirement.created", "interventions.community-referral.created")
+    }
   }
 }

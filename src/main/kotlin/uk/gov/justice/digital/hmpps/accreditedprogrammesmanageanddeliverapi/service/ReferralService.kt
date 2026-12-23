@@ -269,6 +269,13 @@ class ReferralService(
   }
 
   fun createReferral(findAndReferReferralDetails: FindAndReferReferralDetails): ReferralEntity {
+    // Two messages can try to create the same referral at once, for example the probation case event and Find and
+    // Refer's referral created event for the same requirement. The second waits here until the first has committed, so
+    // it finds the referral below rather than failing on the unique index
+    referralRepository.lockReferralCreation(
+      "${findAndReferReferralDetails.personReference}:${findAndReferReferralDetails.sourcedFromReference}:${findAndReferReferralDetails.sourcedFromReferenceType}",
+    )
+
     // Check referral does not already exist in our system
     val existingReferral = referralRepository.findByCrnAndEventIdAndSourcedFrom(
       crn = findAndReferReferralDetails.personReference,

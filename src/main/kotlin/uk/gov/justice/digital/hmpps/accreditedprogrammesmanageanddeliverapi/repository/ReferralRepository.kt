@@ -32,6 +32,9 @@ interface ReferralRepository : JpaRepository<ReferralEntity, UUID> {
 
   fun existsByCrn(crn: String): Boolean
 
+  @Query("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:key, 0))", nativeQuery = true)
+  fun lockReferralCreation(key: String): Int
+
   fun findByCrnAndEventIdAndSourcedFrom(
     crn: String,
     eventId: String,

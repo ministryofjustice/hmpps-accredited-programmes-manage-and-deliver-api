@@ -27,8 +27,8 @@ data class FindAndReferReferralDetails(
   @field:Schema(description = "The type of person reference, detailed in personReference")
   val personReferenceType: PersonReferenceType,
 
-  @field:Schema(description = "The unique identifier for this referral")
-  val referralId: UUID,
+  @field:Schema(description = "The referral's ID in Find and Refer. Null when the referral comes from a probation case event")
+  val referralId: UUID?,
 
   @field:Schema(description = "The setting where the intervention will take place", example = "COMMUNITY")
   val setting: SettingType,
