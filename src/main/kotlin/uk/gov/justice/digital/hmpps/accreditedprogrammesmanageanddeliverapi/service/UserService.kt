@@ -10,6 +10,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.clie
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusPersonalDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.probationAccessControlApi.ProbationAccessControlApiClient
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.probationAccessControlApi.model.AllCaseAccess
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.Constants.DEFAULT_CREATED_BY_VALUE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.Constants.UNKNOWN_USER_USERNAME
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.IntegrationActivityType.GET_LIMITED_ACCESS_OFFENDER_N_DELIUS
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.IntegrationActivityType.GET_PERSONAL_DETAILS_N_DELIUS
@@ -82,7 +83,7 @@ class UserService(
   @Cacheable(value = ["user-details-or-null"], key = "#username", unless = "#result == null")
   fun getUserByUsernameOrNull(username: String): User? {
     try {
-      return if (username.isNotBlank() && username != UNKNOWN_USER_USERNAME) getUserByUsername(username) else null
+      return if (username.isNotBlank() && username !in listOf(UNKNOWN_USER_USERNAME, DEFAULT_CREATED_BY_VALUE)) getUserByUsername(username) else null
     } catch (exception: Exception) {
       log.error("Failed to get user by username: $username", exception)
     }

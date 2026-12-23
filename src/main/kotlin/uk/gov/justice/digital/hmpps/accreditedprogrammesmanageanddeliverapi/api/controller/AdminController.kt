@@ -154,8 +154,11 @@ class AdminController(
     operationId = "updateReferralStatus",
     description = """For the specified referral force-update referral status.
       |
-      |This is useful if the referral status is out od sync with nDelius, and we wish to update it to match the 
-      |nDelius status.""",
+      |This is useful if the referral status is out of sync with nDelius, and we wish to update it to match the
+      |nDelius status.
+      |
+      |The status change is recorded as SYSTEM rather than the user calling this endpoint, so nDelius records the
+      |status change contact against the person's probation practitioner.""",
     responses = [
       ApiResponse(
         responseCode = "200",
