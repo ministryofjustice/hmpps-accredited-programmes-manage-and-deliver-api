@@ -1065,6 +1065,7 @@ class ReferralServiceTest {
 
     // We test this via createReferral which calls the private getPersonalDetails
     // Need to mock other things that createReferral calls
+    every { referralRepository.lockReferralCreation(any()) } returns 1
     every { referralRepository.findByCrnAndEventIdAndSourcedFrom(any(), any(), any()) } returns null
     every { pniService.getPniCalculation(crn) } returns mockk(relaxed = true)
     every { sentenceService.getSentenceEndDateDetails(any(), any(), any()) } returns null
@@ -1110,6 +1111,7 @@ class ReferralServiceTest {
     every { telemetryService.logToAppInsights(any(), any(), any()) } returns Unit
 
     // Other mocks for createReferral
+    every { referralRepository.lockReferralCreation(any()) } returns 1
     every { referralRepository.findByCrnAndEventIdAndSourcedFrom(any(), any(), any()) } returns null
     every { pniService.getPniCalculation(crn) } returns mockk(relaxed = true)
     every { sentenceService.getSentenceEndDateDetails(any(), any(), any()) } returns null
