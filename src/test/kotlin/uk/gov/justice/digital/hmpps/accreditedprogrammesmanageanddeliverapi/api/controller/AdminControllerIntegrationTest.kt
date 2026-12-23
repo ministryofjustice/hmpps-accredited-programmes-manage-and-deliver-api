@@ -19,12 +19,14 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ErrorResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralSentenceReferenceResponse
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.ReferralStatusInfo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.StatusUpdateResponse
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CodeDescription
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.FullName
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.LicenceConditions
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusApiProbationDeliveryUnit
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusCaseRequirementOrLicenceConditionResponse
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.ProbationPractitioner
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.RequirementOrLicenceConditionManager
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.RequirementStaff
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.Requirements
@@ -232,6 +234,45 @@ class AdminControllerIntegrationTest : IntegrationTestBase() {
     val updatedReferralResult = referralRepository.findByIdOrNull(referralEntity.id!!)
     assertThat(updatedReferralResult!!.statusHistories.first().referralStatusDescription.id)
       .isEqualTo(onProgrammeStatusDescription.id)
+  }
+
+  @Test
+  fun `should record a force updated referral status as SYSTEM so nDelius gets the probation practitioner`() {
+    // Given
+    val referralEntity = ReferralEntityFactory().withSourcedFrom(ReferralEntitySourcedFrom.REQUIREMENT).produce()
+    testDataGenerator.createReferralWithStatusHistory(referralEntity)
+    nDeliusApiStubs.stubPersonalDetailsResponseForCrn(
+      referralEntity.crn,
+      NDeliusPersonalDetailsFactory()
+        .withCrn(referralEntity.crn)
+        .withProbationPractitioner(
+          ProbationPractitioner(name = FullName(forename = "Jane", surname = "Practitioner"), code = "PP123"),
+        )
+        .produce(),
+    )
+    val awaitingAllocationStatusDescription = referralStatusDescriptionRepository.findByReferralStatusType(AWAITING_ALLOCATION)
+    val body = CreateReferralStatusHistoryFactory()
+      .withReferralStatusDescriptionId(awaitingAllocationStatusDescription?.id!!)
+      .produce()
+
+    // When
+    val response = performRequestAndExpectStatusWithBody(
+      HttpMethod.POST,
+      "/admin/referral/${referralEntity.id}/force-status",
+      object : ParameterizedTypeReference<StatusUpdateResponse>() {},
+      body = body,
+      expectedResponseStatus = HttpStatus.OK.value(),
+    )
+    val statusChangeDetails = performRequestAndExpectOk(
+      HttpMethod.GET,
+      "/referral/${referralEntity.id}/status-change-details",
+      object : ParameterizedTypeReference<ReferralStatusInfo>() {},
+    )
+
+    // Then
+    assertThat(response.referralStatusHistory.updatedBy).isEqualTo("SYSTEM")
+    assertThat(statusChangeDetails.newStatus).isEqualTo(AWAITING_ALLOCATION)
+    assertThat(statusChangeDetails.username).isEqualTo("PP123")
   }
 
   @Test

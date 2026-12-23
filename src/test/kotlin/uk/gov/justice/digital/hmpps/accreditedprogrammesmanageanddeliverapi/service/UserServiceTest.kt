@@ -460,6 +460,16 @@ class UserServiceTest {
   }
 
   @Test
+  fun `getUserByUsernameOrNull should return null without calling manage users for the SYSTEM user`() {
+    // When
+    val result = service.getUserByUsernameOrNull("SYSTEM")
+
+    // Then
+    assertThat(result).isNull()
+    verify(exactly = 0) { manageUsersApiClient.getUserDetails(any()) }
+  }
+
+  @Test
   fun `get user by username should throw exception when client call fails`() {
     // Given
     val username = "jsmith"

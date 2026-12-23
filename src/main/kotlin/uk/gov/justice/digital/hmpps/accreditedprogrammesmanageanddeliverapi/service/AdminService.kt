@@ -7,6 +7,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.ClientResult
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.findAndReferInterventionApi.model.FindAndReferReferralDetails
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.NDeliusIntegrationApiClient
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.Constants.DEFAULT_CREATED_BY_VALUE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.common.exception.ConflictException
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.PersonReferenceType
@@ -172,11 +173,15 @@ class AdminService(
    * Intended for admin/support use only - e.g. correcting a referral whose status is out of
    * sync with nDelius - where a normally-invalid transition must be applied deliberately. All
    * other side effects of a status update (group membership cleanup, events, history) still occur.
+   *
+   * The change is recorded as [DEFAULT_CREATED_BY_VALUE] rather than the support user, so nDelius records the
+   * status change contact against the person's probation practitioner (see
+   * [ReferralStatusService.getStatusChangeDetailsForReferral]). The support user is kept in the telemetry event.
    */
   fun forceUpdateStatus(
     referralId: UUID,
     createReferralStatusHistory: CreateReferralStatusHistory,
-    createdBy: String,
+    appliedBy: String,
   ): StatusUpdateResponse {
     val referralEntity = referralService.getReferralById(referralId)
 
@@ -184,7 +189,7 @@ class AdminService(
       referralEntity,
       createReferralStatusHistory.referralStatusDescriptionId,
       createReferralStatusHistory.additionalDetails,
-      createdBy,
+      DEFAULT_CREATED_BY_VALUE,
       forceUpdate = true,
     )
     telemetryService.logToAppInsights(
@@ -192,7 +197,7 @@ class AdminService(
       "Referral.admin-update-status.success",
       UPDATE_REFERRAL_STATUS.name,
       createReferralStatusHistory.referralStatusDescriptionId,
-      createdBy,
+      appliedBy,
     )
 
     return statusUpdateResponse
