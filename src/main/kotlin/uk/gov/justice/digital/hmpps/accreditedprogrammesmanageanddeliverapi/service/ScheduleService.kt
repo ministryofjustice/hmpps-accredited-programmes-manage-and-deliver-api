@@ -78,11 +78,14 @@ class ScheduleService(
     val moduleSessionTemplate = moduleSessionTemplateRepository.findByIdOrNull(request.sessionTemplateId)
       ?: throw NotFoundException("Session template with id: ${request.sessionTemplateId} could not be found")
 
+    val startsAt = LocalDateTime.of(request.startDate, request.startTime.toLocalTime())
     val session = SessionEntity(
       programmeGroup = programmeGroup,
       moduleSessionTemplate = moduleSessionTemplate,
-      startsAt = LocalDateTime.of(request.startDate, request.startTime.toLocalTime()),
+      startsAt = startsAt,
       endsAt = LocalDateTime.of(request.startDate, request.endTime.toLocalTime()),
+      // Kept when the session is re-arranged, e.g. so Delius can be sent the date a post-programme review was first booked for
+      originalStartsAt = startsAt,
       locationName = programmeGroup.deliveryLocationName,
       // When scheduling session it should not be a placeholder
       isPlaceholder = false,
