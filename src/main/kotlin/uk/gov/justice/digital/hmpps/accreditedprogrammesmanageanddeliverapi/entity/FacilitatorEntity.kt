@@ -44,9 +44,9 @@ class FacilitatorEntity(
 )
 
 fun CreateGroupTeamMember.toFacilitatorEntity(): FacilitatorEntity = FacilitatorEntity(
-  personForename = facilitatorForename,
-  personMiddleNames = facilitatorMiddleNames,
-  personSurname = facilitatorSurname,
+  personForename = facilitator.forename,
+  personMiddleNames = facilitator.middleNames,
+  personSurname = facilitator.surname,
   ndeliusPersonCode = facilitatorCode,
   ndeliusTeamCode = teamCode,
   ndeliusTeamName = teamName,
