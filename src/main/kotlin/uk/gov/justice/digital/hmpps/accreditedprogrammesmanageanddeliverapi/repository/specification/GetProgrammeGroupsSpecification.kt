@@ -2,7 +2,6 @@ package uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.rep
 
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.CriteriaQuery
-import jakarta.persistence.criteria.Join
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
 import jakarta.persistence.criteria.Subquery
@@ -86,11 +85,9 @@ private const val POST_PROGRAMME_MODULE_NAME_PATTERN = "post-programme%"
  * Splits groups between the "Not started or in progress" and "Complete" tabs. The two tabs are exact
  * complements of each other (the "other tab" total in the service relies on this).
  *
- * A group is complete when it has no PoPs assigned (no active memberships) and at least one of:
+ * A group is complete when it has no PoPs assigned (no active memberships) and either:
  *  - a PoP has an attended outcome for Bringing it all together 3 (BIAT3) in this group, which covers
  *    post-programme reviews not being booked via the service
- *  - a PoP has an attended and complied post-programme review in this group, so groups completed under
- *    the previous rules stay complete
  *  - the post-programme reviews deadline has passed, which covers abandoned groups
  *
  * Every rule is a correlated EXISTS subquery rather than a join from the group root, so the query
@@ -107,7 +104,7 @@ fun getProgrammeGroupsByRegionTabSpecification(
   }
 }
 
-fun isGroupComplete(
+private fun isGroupComplete(
   query: CriteriaQuery<*>,
   cb: CriteriaBuilder,
   root: Root<ProgrammeGroupEntity>,
@@ -115,12 +112,11 @@ fun isGroupComplete(
   cb.not(hasActiveMembership(query, cb, root)),
   cb.or(
     hasAttendedBringingItAllTogetherThree(query, cb, root),
-    hasAttendedPostProgrammeReview(query, cb, root),
     hasPostProgrammeReviewDeadlinePassed(query, cb, root),
   ),
 )
 
-fun hasActiveMembership(
+private fun hasActiveMembership(
   query: CriteriaQuery<*>,
   cb: CriteriaBuilder,
   root: Root<ProgrammeGroupEntity>,
@@ -138,42 +134,44 @@ fun hasActiveMembership(
 }
 
 /**
+ * Whether any PoP in the group, active or removed, has an attended outcome for BIAT3 in this group.
  * Includes catch-up sessions, as they share the BIAT3 session template.
+ *
+ * Attendance is append-only (changing an outcome inserts a new row), so only the latest attendance per
+ * session and membership counts.
  */
-fun hasAttendedBringingItAllTogetherThree(
+private fun hasAttendedBringingItAllTogetherThree(
   query: CriteriaQuery<*>,
   cb: CriteriaBuilder,
   root: Root<ProgrammeGroupEntity>,
-): Predicate = hasMemberWithLatestAttendanceInGroup(
-  query = query,
-  cb = cb,
-  root = root,
-  requireCompliance = false,
-) { moduleSessionTemplateJoin, moduleJoin ->
-  cb.and(
+): Predicate {
+  val attendanceSubquery = query.subquery(Long::class.java)
+  val attendanceRoot = attendanceSubquery.from(SessionAttendanceEntity::class.java)
+  val sessionJoin = attendanceRoot.join<SessionAttendanceEntity, SessionEntity>("session")
+  val membershipJoin = attendanceRoot.join<SessionAttendanceEntity, ProgrammeGroupMembershipEntity>("groupMembership")
+  val moduleSessionTemplateJoin = sessionJoin.join<SessionEntity, ModuleSessionTemplateEntity>("moduleSessionTemplate")
+  val moduleJoin = moduleSessionTemplateJoin.join<ModuleSessionTemplateEntity, ModuleEntity>("module")
+  val outcomeJoin = attendanceRoot.join<SessionAttendanceEntity, SessionAttendanceNDeliusOutcomeEntity>("outcomeType")
+
+  attendanceSubquery.select(cb.literal(1L))
+  attendanceSubquery.where(
+    cb.equal(sessionJoin.get<ProgrammeGroupEntity>("programmeGroup"), root),
+    cb.equal(membershipJoin.get<ProgrammeGroupEntity>("programmeGroup"), root),
+    cb.isFalse(sessionJoin.get("isPlaceholder")),
     cb.equal(cb.lower(moduleJoin.get("name")), BRINGING_IT_ALL_TOGETHER_MODULE_NAME),
     cb.equal(moduleSessionTemplateJoin.get<Int>("sessionNumber"), BRINGING_IT_ALL_TOGETHER_FINAL_SESSION_NUMBER),
+    cb.isTrue(outcomeJoin.get("attendance")),
+    cb.not(hasNewerAttendance(attendanceSubquery, cb, attendanceRoot)),
   )
-}
 
-fun hasAttendedPostProgrammeReview(
-  query: CriteriaQuery<*>,
-  cb: CriteriaBuilder,
-  root: Root<ProgrammeGroupEntity>,
-): Predicate = hasMemberWithLatestAttendanceInGroup(
-  query = query,
-  cb = cb,
-  root = root,
-  requireCompliance = true,
-) { _, moduleJoin ->
-  cb.like(cb.lower(moduleJoin.get("name")), POST_PROGRAMME_MODULE_NAME_PATTERN)
+  return cb.exists(attendanceSubquery)
 }
 
 /**
  * The post-programme reviews deadline is the date of the group's post-programme reviews placeholder
  * session. It has passed once that date is before today.
  */
-fun hasPostProgrammeReviewDeadlinePassed(
+private fun hasPostProgrammeReviewDeadlinePassed(
   query: CriteriaQuery<*>,
   cb: CriteriaBuilder,
   root: Root<ProgrammeGroupEntity>,
@@ -195,50 +193,6 @@ fun hasPostProgrammeReviewDeadlinePassed(
   return cb.exists(deadlineSubquery)
 }
 
-/**
- * Whether any PoP in the group, active or removed, has an attended outcome for a session in this group
- * matching [isTargetSession].
- *
- * Attendance is append-only (changing an outcome inserts a new row), so only the latest attendance per
- * session and membership counts. This mirrors [uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.latestByCreatedAt]:
- * latest createdAt, then createdBy, then outcome code.
- */
-private fun hasMemberWithLatestAttendanceInGroup(
-  query: CriteriaQuery<*>,
-  cb: CriteriaBuilder,
-  root: Root<ProgrammeGroupEntity>,
-  requireCompliance: Boolean,
-  isTargetSession: (
-    Join<SessionEntity, ModuleSessionTemplateEntity>,
-    Join<ModuleSessionTemplateEntity, ModuleEntity>,
-  ) -> Predicate,
-): Predicate {
-  val attendanceSubquery = query.subquery(Long::class.java)
-  val attendanceRoot = attendanceSubquery.from(SessionAttendanceEntity::class.java)
-  val sessionJoin = attendanceRoot.join<SessionAttendanceEntity, SessionEntity>("session")
-  val membershipJoin = attendanceRoot.join<SessionAttendanceEntity, ProgrammeGroupMembershipEntity>("groupMembership")
-  val moduleSessionTemplateJoin = sessionJoin.join<SessionEntity, ModuleSessionTemplateEntity>("moduleSessionTemplate")
-  val moduleJoin = moduleSessionTemplateJoin.join<ModuleSessionTemplateEntity, ModuleEntity>("module")
-  val outcomeJoin = attendanceRoot.join<SessionAttendanceEntity, SessionAttendanceNDeliusOutcomeEntity>("outcomeType")
-
-  val predicates = mutableListOf(
-    cb.equal(sessionJoin.get<ProgrammeGroupEntity>("programmeGroup"), root),
-    cb.equal(membershipJoin.get<ProgrammeGroupEntity>("programmeGroup"), root),
-    cb.isFalse(sessionJoin.get("isPlaceholder")),
-    isTargetSession(moduleSessionTemplateJoin, moduleJoin),
-    cb.isTrue(outcomeJoin.get("attendance")),
-    cb.not(hasNewerAttendance(attendanceSubquery, cb, attendanceRoot)),
-  )
-  if (requireCompliance) {
-    predicates.add(cb.isTrue(outcomeJoin.get("compliant")))
-  }
-
-  attendanceSubquery.select(cb.literal(1L))
-  attendanceSubquery.where(*predicates.toTypedArray())
-
-  return cb.exists(attendanceSubquery)
-}
-
 private fun hasNewerAttendance(
   parentSubquery: Subquery<Long>,
   cb: CriteriaBuilder,
@@ -247,13 +201,6 @@ private fun hasNewerAttendance(
   val newerAttendanceSubquery = parentSubquery.subquery(Long::class.java)
   val newerAttendanceRoot = newerAttendanceSubquery.from(SessionAttendanceEntity::class.java)
 
-  val createdAt = attendanceRoot.get<LocalDateTime>("createdAt")
-  val newerCreatedAt = newerAttendanceRoot.get<LocalDateTime>("createdAt")
-  val createdBy = attendanceRoot.get<String>("createdBy")
-  val newerCreatedBy = newerAttendanceRoot.get<String>("createdBy")
-  val outcomeCode = attendanceRoot.get<SessionAttendanceNDeliusOutcomeEntity>("outcomeType").get<String>("code")
-  val newerOutcomeCode = newerAttendanceRoot.get<SessionAttendanceNDeliusOutcomeEntity>("outcomeType").get<String>("code")
-
   newerAttendanceSubquery.select(cb.literal(1L))
   newerAttendanceSubquery.where(
     cb.equal(newerAttendanceRoot.get<SessionEntity>("session"), attendanceRoot.get<SessionEntity>("session")),
@@ -261,15 +208,7 @@ private fun hasNewerAttendance(
       newerAttendanceRoot.get<ProgrammeGroupMembershipEntity>("groupMembership"),
       attendanceRoot.get<ProgrammeGroupMembershipEntity>("groupMembership"),
     ),
-    cb.or(
-      cb.greaterThan(newerCreatedAt, createdAt),
-      cb.and(cb.equal(newerCreatedAt, createdAt), cb.greaterThan(newerCreatedBy, createdBy)),
-      cb.and(
-        cb.equal(newerCreatedAt, createdAt),
-        cb.equal(newerCreatedBy, createdBy),
-        cb.greaterThan(newerOutcomeCode, outcomeCode),
-      ),
-    ),
+    cb.greaterThan(newerAttendanceRoot.get<LocalDateTime>("createdAt"), attendanceRoot.get<LocalDateTime>("createdAt")),
   )
 
   return cb.exists(newerAttendanceSubquery)

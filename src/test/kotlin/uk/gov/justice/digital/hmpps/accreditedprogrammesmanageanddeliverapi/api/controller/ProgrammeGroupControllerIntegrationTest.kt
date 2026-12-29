@@ -888,17 +888,19 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       unacceptableAbsenceOutcome = sessionAttendanceOutcomeTypeRepository.findByCode(UAAB)!!
     }
 
-    private fun setupPostProgrammeReviewForGroup(
+    private fun setupBringingItAllTogetherThreeForGroup(
       group: ProgrammeGroupEntity,
       memberships: List<ProgrammeGroupMembershipEntity>,
       attended: Boolean = true,
     ) {
-      val postProgrammeReviewSessionTemplate = moduleSessionTemplateRepository.findByName("Post-programme review")
+      // Bringing it all together 3, seeded by Flyway
+      val bringingItAllTogetherThreeTemplate =
+        moduleSessionTemplateRepository.findByIdOrNull(UUID.fromString("f8b90d3b-7daf-4677-e607-50172a3b4c5d"))
 
       val session = testDataGenerator.createSession(
         SessionFactory()
           .withProgrammeGroup(group)
-          .withModuleSessionTemplate(postProgrammeReviewSessionTemplate!!)
+          .withModuleSessionTemplate(bringingItAllTogetherThreeTemplate!!)
           .produce(),
       )
 
@@ -969,10 +971,10 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         testDataGenerator.allocateReferralsToGroup(listOf(referral3), group6, deletedAt = LocalDateTime.now()).first()
       testDataGenerator.allocateReferralsToGroup(listOf(referral4), group5)
 
-      // Set up PPR for group6/referral3 (Completed group)
-      setupPostProgrammeReviewForGroup(group6, listOf(groupMembership3), attended = true)
-      // Set up PPR for group4 (Started group) but one member has not attended
-      setupPostProgrammeReviewForGroup(group4, listOf(groupMembership1, groupMembership2), attended = false)
+      // Set up Bringing it all together 3 for group6/referral3 (Completed group)
+      setupBringingItAllTogetherThreeForGroup(group6, listOf(groupMembership3), attended = true)
+      // Set up Bringing it all together 3 for group4 (Started group) but no member has attended
+      setupBringingItAllTogetherThreeForGroup(group4, listOf(groupMembership1, groupMembership2), attended = false)
 
       val onProgrammeReferralStatus = referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)
       testDataGenerator.creatReferralStatusHistory(
@@ -1049,9 +1051,9 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val group5Membership =
         testDataGenerator.allocateReferralsToGroup(listOf(referral3), group5, deletedAt = LocalDateTime.now()).first()
 
-      // Set up PPR attendance
-      setupPostProgrammeReviewForGroup(group5, listOf(group5Membership), attended = true)
-      setupPostProgrammeReviewForGroup(group3, listOf(group3Membership), attended = true)
+      // Set up Bringing it all together 3 attendance
+      setupBringingItAllTogetherThreeForGroup(group5, listOf(group5Membership), attended = true)
+      setupBringingItAllTogetherThreeForGroup(group3, listOf(group3Membership), attended = true)
 
       val programmeCompleteReferralStatus =
         referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)
@@ -1094,7 +1096,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         object : ParameterizedTypeReference<GroupsByRegionResponse<Group>>() {},
       )
 
-      // Then: should contain only groups where all members are complete AND attended a post programme review
+      // Then: should contain only groups with no PoPs assigned where a PoP attended Bringing it all together 3
       // group5 is complete. group4 has no members. group3 is NOT complete because referral2 is "On Programme"
       assertThat(response.pagedGroupData.totalElements).isEqualTo(1)
 
@@ -1147,14 +1149,14 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         ),
       )
 
-      // Setup PPR for both
-      setupPostProgrammeReviewForGroup(
+      // Setup Bringing it all together 3 for both
+      setupBringingItAllTogetherThreeForGroup(
         groupPartialComplete,
         listOf(completeGroupMembership, incompleteGroupMembership),
         attended = true,
       )
 
-      // 3. Group where all referrals complete but one DID NOT attend Post Programme Review (PPR) - should NOT be complete
+      // 3. Group where a PoP is still assigned and DID NOT attend Bringing it all together 3 - should NOT be complete
       val groupNoPPR = ProgrammeGroupFactory().withCode("GROUP-NO-PPR").withRegionName(region)
         .withEarliestStartDate(LocalDate.now().minusDays(10)).produce()
       testDataGenerator.createGroup(groupNoPPR)
@@ -1168,7 +1170,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
           programmeCompleteStatus,
         ),
       )
-      setupPostProgrammeReviewForGroup(groupNoPPR, listOf(groupMembershipList), attended = false)
+      setupBringingItAllTogetherThreeForGroup(groupNoPPR, listOf(groupMembershipList), attended = false)
 
       // 4. Group that is actually complete
       val groupComplete = ProgrammeGroupFactory().withCode("GROUP-COMPLETE").withRegionName(region)
@@ -1187,7 +1189,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
           programmeCompleteStatus,
         ),
       )
-      setupPostProgrammeReviewForGroup(groupComplete, listOf(completedGroupMembership), attended = true)
+      setupBringingItAllTogetherThreeForGroup(groupComplete, listOf(completedGroupMembership), attended = true)
 
       // When
       val response = performRequestAndExpectOk(
@@ -1350,7 +1352,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
             referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)!!,
           ),
         )
-        setupPostProgrammeReviewForGroup(group, listOf(membership))
+        setupBringingItAllTogetherThreeForGroup(group, listOf(membership))
       }
       val query = "cohort=General+offence&cohort=Sexual+offence+LDC&sex=MALE&sex=FEMALE&size=1&sort=code,asc"
 
