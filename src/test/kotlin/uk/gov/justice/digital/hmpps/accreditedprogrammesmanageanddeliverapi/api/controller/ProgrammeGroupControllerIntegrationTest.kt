@@ -1341,7 +1341,9 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       completeGroups.forEachIndexed { index, group ->
         val referral =
           testDataGenerator.createReferral(personForename = "Complete", personSurname = "$index", crn = "X00000$index")
-        val membership = testDataGenerator.allocateReferralsToGroup(listOf(referral), group).first()
+        // Moving to Programme complete removes the PoP from the group
+        val membership =
+          testDataGenerator.allocateReferralsToGroup(listOf(referral), group, deletedAt = LocalDateTime.now()).first()
         testDataGenerator.creatReferralStatusHistory(
           ReferralStatusHistoryEntityFactory().produce(
             referral,
