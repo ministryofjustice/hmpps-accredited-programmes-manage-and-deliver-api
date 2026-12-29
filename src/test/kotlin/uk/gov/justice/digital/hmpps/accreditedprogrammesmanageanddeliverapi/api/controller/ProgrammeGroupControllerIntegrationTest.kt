@@ -114,6 +114,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ProgrammeGroupMembershipService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ReferralService
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.service.ScheduleService
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.SeededSessionTemplateIds
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.TestReferralHelper
 import uk.gov.justice.hmpps.test.kotlin.auth.WithMockAuthUser
 import java.net.URLEncoder
@@ -893,9 +894,8 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       memberships: List<ProgrammeGroupMembershipEntity>,
       attended: Boolean = true,
     ) {
-      // Bringing it all together 3, seeded by Flyway
       val bringingItAllTogetherThreeTemplate =
-        moduleSessionTemplateRepository.findByIdOrNull(UUID.fromString("f8b90d3b-7daf-4677-e607-50172a3b4c5d"))
+        moduleSessionTemplateRepository.findByIdOrNull(SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
 
       val session = testDataGenerator.createSession(
         SessionFactory()
@@ -956,15 +956,6 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       val referral3 = testDataGenerator.createReferral(personForename = "Person", personSurname = "3", crn = "X123458")
       val referral4 = testDataGenerator.createReferral(personForename = "Person", personSurname = "4", crn = "X123459")
 
-      val programmeCompleteReferralStatus =
-        referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral3,
-          programmeCompleteReferralStatus!!,
-        ),
-      )
-
       val groupMembership1 = testDataGenerator.allocateReferralsToGroup(listOf(referral1), group4).first()
       val groupMembership2 = testDataGenerator.allocateReferralsToGroup(listOf(referral2), group4).first()
       val groupMembership3 =
@@ -975,32 +966,6 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       setupBringingItAllTogetherThreeForGroup(group6, listOf(groupMembership3), attended = true)
       // Set up Bringing it all together 3 for group4 (Started group) but no member has attended
       setupBringingItAllTogetherThreeForGroup(group4, listOf(groupMembership1, groupMembership2), attended = false)
-
-      val onProgrammeReferralStatus = referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral1,
-          onProgrammeReferralStatus!!,
-        ),
-      )
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral1,
-          programmeCompleteReferralStatus,
-        ),
-      )
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral2,
-          onProgrammeReferralStatus,
-        ),
-      )
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral3,
-          programmeCompleteReferralStatus,
-        ),
-      )
 
       // When
       val response = performRequestAndExpectOk(
@@ -1055,40 +1020,6 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       setupBringingItAllTogetherThreeForGroup(group5, listOf(group5Membership), attended = true)
       setupBringingItAllTogetherThreeForGroup(group3, listOf(group3Membership), attended = true)
 
-      val programmeCompleteReferralStatus =
-        referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)
-      val onProgrammeReferralStatus = referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral1,
-          onProgrammeReferralStatus!!,
-        ),
-      )
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral1,
-          programmeCompleteReferralStatus!!,
-        ),
-      )
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral2,
-          onProgrammeReferralStatus,
-        ),
-      )
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral3,
-          onProgrammeReferralStatus,
-        ),
-      )
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral3,
-          programmeCompleteReferralStatus,
-        ),
-      )
-
       // When
       val response = performRequestAndExpectOk(
         HttpMethod.GET,
@@ -1097,7 +1028,7 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
       )
 
       // Then: should contain only groups with no PoPs assigned where a PoP attended Bringing it all together 3
-      // group5 is complete. group4 has no members. group3 is NOT complete because referral2 is "On Programme"
+      // group5 is complete. group4 has no members. group3 is NOT complete because its PoPs are still assigned
       assertThat(response.pagedGroupData.totalElements).isEqualTo(1)
 
       val groupCodes = response.pagedGroupData.content.map { it.code }
@@ -1119,58 +1050,35 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         .withEarliestStartDate(LocalDate.now().minusDays(10)).produce()
       testDataGenerator.createGroup(groupWithoutReferrals)
 
-      // 2. Group where one referral is NOT complete - should NOT be complete
+      // 2. Group where PoPs are still assigned, even though one attended - should NOT be complete
       val groupPartialComplete = ProgrammeGroupFactory().withCode("GROUP-PARTIAL").withRegionName(region)
         .withEarliestStartDate(LocalDate.now().minusDays(10)).produce()
       testDataGenerator.createGroup(groupPartialComplete)
-      val programmeCompleteReferral =
-        testDataGenerator.createReferral(personForename = "Complete", personSurname = "1", crn = "X000001")
-      val onProgrammeReferral =
-        testDataGenerator.createReferral(personForename = "Incomplete", personSurname = "1", crn = "X000002")
-      val completeGroupMembership =
-        testDataGenerator.allocateReferralsToGroup(listOf(programmeCompleteReferral), groupPartialComplete).first()
-      val incompleteGroupMembership =
-        testDataGenerator.allocateReferralsToGroup(listOf(onProgrammeReferral), groupPartialComplete).first()
-
-      val programmeCompleteStatus =
-        referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)
-      val onProgrammeStatus = referralStatusDescriptionRepository.findByReferralStatusType(ON_PROGRAMME)
-
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          programmeCompleteReferral,
-          programmeCompleteStatus!!,
-        ),
-      )
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          onProgrammeReferral,
-          onProgrammeStatus!!,
-        ),
-      )
+      val attendedReferral =
+        testDataGenerator.createReferral(personForename = "Attended", personSurname = "1", crn = "X000001")
+      val stillAssignedReferral =
+        testDataGenerator.createReferral(personForename = "Assigned", personSurname = "1", crn = "X000002")
+      val attendedGroupMembership =
+        testDataGenerator.allocateReferralsToGroup(listOf(attendedReferral), groupPartialComplete).first()
+      val stillAssignedGroupMembership =
+        testDataGenerator.allocateReferralsToGroup(listOf(stillAssignedReferral), groupPartialComplete).first()
 
       // Setup Bringing it all together 3 for both
       setupBringingItAllTogetherThreeForGroup(
         groupPartialComplete,
-        listOf(completeGroupMembership, incompleteGroupMembership),
+        listOf(attendedGroupMembership, stillAssignedGroupMembership),
         attended = true,
       )
 
       // 3. Group where a PoP is still assigned and DID NOT attend Bringing it all together 3 - should NOT be complete
-      val groupNoPPR = ProgrammeGroupFactory().withCode("GROUP-NO-PPR").withRegionName(region)
+      val groupNotAttended = ProgrammeGroupFactory().withCode("GROUP-NOT-ATTENDED").withRegionName(region)
         .withEarliestStartDate(LocalDate.now().minusDays(10)).produce()
-      testDataGenerator.createGroup(groupNoPPR)
-      val referralWithoutPPR =
-        testDataGenerator.createReferral(personForename = "NoPPR", personSurname = "1", crn = "X000003")
-      val groupMembershipList =
-        testDataGenerator.allocateReferralsToGroup(listOf(referralWithoutPPR), groupNoPPR).first()
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referralWithoutPPR,
-          programmeCompleteStatus,
-        ),
-      )
-      setupBringingItAllTogetherThreeForGroup(groupNoPPR, listOf(groupMembershipList), attended = false)
+      testDataGenerator.createGroup(groupNotAttended)
+      val notAttendedReferral =
+        testDataGenerator.createReferral(personForename = "NotAttended", personSurname = "1", crn = "X000003")
+      val notAttendedGroupMembership =
+        testDataGenerator.allocateReferralsToGroup(listOf(notAttendedReferral), groupNotAttended).first()
+      setupBringingItAllTogetherThreeForGroup(groupNotAttended, listOf(notAttendedGroupMembership), attended = false)
 
       // 4. Group that is actually complete
       val groupComplete = ProgrammeGroupFactory().withCode("GROUP-COMPLETE").withRegionName(region)
@@ -1183,12 +1091,6 @@ class ProgrammeGroupControllerIntegrationTest : IntegrationTestBase() {
         groupComplete,
         deletedAt = LocalDateTime.now(),
       ).first()
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          completeReferral,
-          programmeCompleteStatus,
-        ),
-      )
       setupBringingItAllTogetherThreeForGroup(groupComplete, listOf(completedGroupMembership), attended = true)
 
       // When

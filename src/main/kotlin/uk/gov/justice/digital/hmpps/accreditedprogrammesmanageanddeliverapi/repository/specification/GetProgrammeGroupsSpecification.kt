@@ -138,7 +138,7 @@ private fun hasActiveMembership(
  * Includes catch-up sessions, as they share the BIAT3 session template.
  *
  * Attendance is append-only (changing an outcome inserts a new row), so only the latest attendance per
- * session and membership counts.
+ * session and membership counts. Outcomes recorded at exactly the same time are all treated as latest.
  */
 private fun hasAttendedBringingItAllTogetherThree(
   query: CriteriaQuery<*>,

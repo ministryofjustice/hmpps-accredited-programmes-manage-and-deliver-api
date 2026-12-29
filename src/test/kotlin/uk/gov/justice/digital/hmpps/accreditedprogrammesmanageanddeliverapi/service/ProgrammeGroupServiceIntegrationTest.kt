@@ -51,6 +51,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repo
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ProgrammeGroupRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionAttendanceOutcomeTypeRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.UserRegionOverrideRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.SeededSessionTemplateIds
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -58,14 +59,6 @@ import java.time.ZoneId
 import java.util.UUID
 
 class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
-
-  // Real Building Choices session templates seeded by Flyway
-  private companion object {
-    val PRE_GROUP_TEMPLATE_ID: UUID = UUID.fromString("1bcaf371-e624-4034-a13b-5ae2e9921bd4")
-    val BIAT1_TEMPLATE_ID: UUID = UUID.fromString("d697eb19-5b8d-4455-c4e5-30172a3b4c5d")
-    val BIAT3_TEMPLATE_ID: UUID = UUID.fromString("f8b90d3b-7daf-4677-e607-50172a3b4c5d")
-    val PPR_TEMPLATE_ID: UUID = UUID.fromString("fb60da35-7de1-4d25-a03d-6ff2c9baec3f")
-  }
 
   @Autowired
   private lateinit var service: ProgrammeGroupService
@@ -381,9 +374,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
     fun `COMPLETE should include a group where a PoP attended Bringing it all together 3 and another was removed early`(
       sex: ProgrammeGroupSexEnum,
     ) {
-      val group = createStartedGroup("COMPLETED_WITH_DROPOUT", sex)
+      val group = createGroup("COMPLETED_WITH_DROPOUT", sex)
       val completerMembership = createRemovedMembership(group, "CRN_C")
-      recordAttendance(createSession(group, BIAT3_TEMPLATE_ID), completerMembership, ATTC)
+      recordAttendance(createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE), completerMembership, ATTC)
       createRemovedMembership(group, "CRN_D")
 
       assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).containsOnlyOnce("COMPLETED_WITH_DROPOUT")
@@ -395,10 +388,10 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
     fun `a group where every PoP was removed early is not complete before the post-programme reviews deadline`(
       sex: ProgrammeGroupSexEnum,
     ) {
-      val group = createStartedGroup("ALL_DROPOUTS", sex)
+      val group = createGroup("ALL_DROPOUTS", sex)
       createRemovedMembership(group, "CRN_D1")
       createRemovedMembership(group, "CRN_D2")
-      createSession(group, PPR_TEMPLATE_ID, startsAt = LocalDateTime.now().plusWeeks(2), isPlaceholder = true)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().plusWeeks(2), isPlaceholder = true)
 
       assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).doesNotContain("ALL_DROPOUTS")
       assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).containsOnlyOnce("ALL_DROPOUTS")
@@ -409,9 +402,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
     fun `a group is not complete while a PoP is still assigned even if Bringing it all together 3 was attended`(
       sex: ProgrammeGroupSexEnum,
     ) {
-      val group = createStartedGroup("PARTIALLY_ACTIVE", sex)
+      val group = createGroup("PARTIALLY_ACTIVE", sex)
       val completerMembership = createRemovedMembership(group, "CRN_PC")
-      recordAttendance(createSession(group, BIAT3_TEMPLATE_ID), completerMembership, ATTC)
+      recordAttendance(createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE), completerMembership, ATTC)
       val inProgress = testDataGenerator.createReferral(personForename = "In", personSurname = "Progress", crn = "CRN_IP")
       testDataGenerator.allocateReferralsToGroup(listOf(inProgress), group)
 
@@ -424,9 +417,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
     fun `a group with no PoPs assigned is complete when a PoP has an attended outcome for Bringing it all together 3`(
       outcomeCode: SessionAttendanceNDeliusCode,
     ) {
-      val group = createStartedGroup("BIAT3_ATTENDED", MALE)
+      val group = createGroup("BIAT3_ATTENDED", MALE)
       val membership = createRemovedMembership(group, "CRN_B1")
-      val session = createSession(group, BIAT3_TEMPLATE_ID)
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
       recordAttendance(session, membership, outcomeCode)
 
       assertGroupIsOnlyInTab("BIAT3_ATTENDED", GroupPageByRegionTab.COMPLETE)
@@ -434,9 +427,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `a group is not complete when the only Bringing it all together 3 outcome is did not attend`() {
-      val group = createStartedGroup("BIAT3_NOT_ATTENDED", MALE)
+      val group = createGroup("BIAT3_NOT_ATTENDED", MALE)
       val membership = createRemovedMembership(group, "CRN_B2")
-      val session = createSession(group, BIAT3_TEMPLATE_ID)
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
       recordAttendance(session, membership, UAAB)
 
       assertGroupIsOnlyInTab("BIAT3_NOT_ATTENDED", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
@@ -444,11 +437,11 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `a group is complete when Bringing it all together 3 was attended at a catch-up session`() {
-      val group = createStartedGroup("BIAT3_CATCH_UP", MALE)
+      val group = createGroup("BIAT3_CATCH_UP", MALE)
       val membership = createRemovedMembership(group, "CRN_B5")
-      val missedSession = createSession(group, BIAT3_TEMPLATE_ID, startsAt = LocalDateTime.now().minusDays(7))
+      val missedSession = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE, startsAt = LocalDateTime.now().minusDays(7))
       recordAttendance(missedSession, membership, UAAB)
-      val catchUpSession = createSession(group, BIAT3_TEMPLATE_ID, isCatchup = true)
+      val catchUpSession = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE, isCatchup = true)
       recordAttendance(catchUpSession, membership, ATTC)
 
       assertGroupIsOnlyInTab("BIAT3_CATCH_UP", GroupPageByRegionTab.COMPLETE)
@@ -456,9 +449,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `a group is not complete when only an earlier Bringing it all together session was attended`() {
-      val group = createStartedGroup("BIAT1_ATTENDED", MALE)
+      val group = createGroup("BIAT1_ATTENDED", MALE)
       val membership = createRemovedMembership(group, "CRN_B6")
-      val session = createSession(group, BIAT1_TEMPLATE_ID)
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_ONE)
       recordAttendance(session, membership, ATTC)
 
       assertGroupIsOnlyInTab("BIAT1_ATTENDED", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
@@ -466,9 +459,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `a group is not complete when an attended Bringing it all together 3 outcome was later changed to did not attend`() {
-      val group = createStartedGroup("BIAT3_CORRECTED_TO_UAAB", MALE)
+      val group = createGroup("BIAT3_CORRECTED_TO_UAAB", MALE)
       val membership = createRemovedMembership(group, "CRN_B7")
-      val session = createSession(group, BIAT3_TEMPLATE_ID)
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
       recordAttendance(session, membership, ATTC, createdAt = LocalDateTime.now().minusHours(2))
       recordAttendance(session, membership, UAAB, createdAt = LocalDateTime.now().minusHours(1))
 
@@ -477,9 +470,9 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `a group is complete when a did not attend Bringing it all together 3 outcome was later changed to attended`() {
-      val group = createStartedGroup("BIAT3_CORRECTED_TO_ATTC", MALE)
+      val group = createGroup("BIAT3_CORRECTED_TO_ATTC", MALE)
       val membership = createRemovedMembership(group, "CRN_B8")
-      val session = createSession(group, BIAT3_TEMPLATE_ID)
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
       recordAttendance(session, membership, UAAB, createdAt = LocalDateTime.now().minusHours(2))
       recordAttendance(session, membership, ATTC, createdAt = LocalDateTime.now().minusHours(1))
 
@@ -488,10 +481,10 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `a group is not complete when the Bringing it all together 3 attendance belongs to a PoP from a different group`() {
-      val group = createStartedGroup("BIAT3_OTHER_GROUP_SESSION", MALE)
-      val otherGroup = createStartedGroup("BIAT3_OTHER_GROUP_MEMBER", MALE)
+      val group = createGroup("BIAT3_OTHER_GROUP_SESSION", MALE)
+      val otherGroup = createGroup("BIAT3_OTHER_GROUP_MEMBER", MALE)
       val otherGroupMembership = createRemovedMembership(otherGroup, "CRN_B10")
-      val session = createSession(group, BIAT3_TEMPLATE_ID)
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
       recordAttendance(session, otherGroupMembership, ATTC)
 
       assertGroupIsOnlyInTab("BIAT3_OTHER_GROUP_SESSION", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
@@ -500,18 +493,18 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `an abandoned group that never had any PoPs is complete once the post-programme reviews deadline has passed`() {
-      val group = createStartedGroup("ABANDONED_EMPTY", MALE)
-      createSession(group, PPR_TEMPLATE_ID, startsAt = LocalDate.now().minusDays(1).atTime(23, 59), isPlaceholder = true)
+      val group = createGroup("ABANDONED_EMPTY", MALE)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDate.now().minusDays(1).atTime(23, 59), isPlaceholder = true)
 
       assertGroupIsOnlyInTab("ABANDONED_EMPTY", GroupPageByRegionTab.COMPLETE)
     }
 
     @Test
     fun `an abandoned group whose PoPs were all removed is complete once the post-programme reviews deadline has passed`() {
-      val group = createStartedGroup("ABANDONED_ALL_REMOVED", MALE)
+      val group = createGroup("ABANDONED_ALL_REMOVED", MALE)
       createRemovedMembership(group, "CRN_D10")
       createRemovedMembership(group, "CRN_D11")
-      createSession(group, PPR_TEMPLATE_ID, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
 
       assertGroupIsOnlyInTab("ABANDONED_ALL_REMOVED", GroupPageByRegionTab.COMPLETE)
     }
@@ -526,10 +519,10 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
       daysFromToday: Long,
       hour: Int,
     ) {
-      val group = createStartedGroup("DEADLINE_NOT_PASSED", MALE)
+      val group = createGroup("DEADLINE_NOT_PASSED", MALE)
       createSession(
         group,
-        PPR_TEMPLATE_ID,
+        SeededSessionTemplateIds.POST_PROGRAMME_REVIEW,
         startsAt = LocalDate.now().plusDays(daysFromToday).atTime(hour, 0),
         isPlaceholder = true,
       )
@@ -539,54 +532,54 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `a group is not complete when the post-programme reviews deadline has passed but a PoP is still assigned`() {
-      val group = createStartedGroup("DEADLINE_PASSED_ACTIVE_POP", MALE)
+      val group = createGroup("DEADLINE_PASSED_ACTIVE_POP", MALE)
       val activeReferral = testDataGenerator.createReferral(personForename = "Still", personSurname = "Here", crn = "CRN_D12")
       testDataGenerator.allocateReferralsToGroup(listOf(activeReferral), group)
-      createSession(group, PPR_TEMPLATE_ID, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
 
       assertGroupIsOnlyInTab("DEADLINE_PASSED_ACTIVE_POP", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
     }
 
     @Test
     fun `a past post-programme review that is not the placeholder is not treated as the deadline`() {
-      val group = createStartedGroup("PAST_PPR_NOT_PLACEHOLDER", MALE)
-      createSession(group, PPR_TEMPLATE_ID, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = false)
+      val group = createGroup("PAST_PPR_NOT_PLACEHOLDER", MALE)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = false)
 
       assertGroupIsOnlyInTab("PAST_PPR_NOT_PLACEHOLDER", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
     }
 
     @Test
     fun `a past placeholder from a module other than post-programme reviews is not treated as the deadline`() {
-      val group = createStartedGroup("PAST_PRE_GROUP_PLACEHOLDER", MALE)
-      createSession(group, PRE_GROUP_TEMPLATE_ID, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
+      val group = createGroup("PAST_PRE_GROUP_PLACEHOLDER", MALE)
+      createSession(group, SeededSessionTemplateIds.PRE_GROUP, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
 
       assertGroupIsOnlyInTab("PAST_PRE_GROUP_PLACEHOLDER", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
     }
 
     @Test
     fun `an attended post-programme review does not complete the group before the deadline without Bringing it all together 3`() {
-      val group = createStartedGroup("PPR_ATTENDED_NO_BIAT3", MALE)
+      val group = createGroup("PPR_ATTENDED_NO_BIAT3", MALE)
       val membership = createRemovedMembership(group, "CRN_P1")
-      createSession(group, PPR_TEMPLATE_ID, startsAt = LocalDateTime.now().plusWeeks(2), isPlaceholder = true)
-      recordAttendance(createSession(group, PPR_TEMPLATE_ID), membership, ATTC)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().plusWeeks(2), isPlaceholder = true)
+      recordAttendance(createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW), membership, ATTC)
 
       assertGroupIsOnlyInTab("PPR_ATTENDED_NO_BIAT3", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
     }
 
     @Test
     fun `a group with no PoPs and no sessions is not complete`() {
-      createStartedGroup("EMPTY_NO_SESSIONS", MALE)
+      createGroup("EMPTY_NO_SESSIONS", MALE)
 
       assertGroupIsOnlyInTab("EMPTY_NO_SESSIONS", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
     }
 
     @Test
-    fun `a group matching every completion rule many times over is returned once and tab totals stay consistent`() {
-      val group = createStartedGroup("MANY_MATCHES", MALE)
-      createSession(group, PPR_TEMPLATE_ID, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
-      val biat3 = createSession(group, BIAT3_TEMPLATE_ID, startsAt = LocalDateTime.now().minusWeeks(8))
-      val biat3CatchUp = createSession(group, BIAT3_TEMPLATE_ID, startsAt = LocalDateTime.now().minusWeeks(7), isCatchup = true)
-      val review = createSession(group, PPR_TEMPLATE_ID, startsAt = LocalDateTime.now().minusWeeks(2))
+    fun `a complete group with many matching attendances is returned once and tab totals stay consistent`() {
+      val group = createGroup("MANY_MATCHES", MALE)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
+      val biat3 = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE, startsAt = LocalDateTime.now().minusWeeks(8))
+      val biat3CatchUp = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE, startsAt = LocalDateTime.now().minusWeeks(7), isCatchup = true)
+      val review = createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(2))
       (1..3).forEach {
         val membership = createRemovedMembership(group, "CRN_M$it")
         recordAttendance(biat3, membership, ATTC)
@@ -657,7 +650,7 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
       assertThat(groupCodesForTab(otherTab, MALE)).doesNotContain(code)
     }
 
-    private fun createStartedGroup(code: String, sex: ProgrammeGroupSexEnum): ProgrammeGroupEntity = testDataGenerator.createGroup(
+    private fun createGroup(code: String, sex: ProgrammeGroupSexEnum): ProgrammeGroupEntity = testDataGenerator.createGroup(
       ProgrammeGroupFactory()
         .withSex(sex)
         .withCode(code)
