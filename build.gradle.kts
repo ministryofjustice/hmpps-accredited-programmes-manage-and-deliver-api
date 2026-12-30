@@ -74,6 +74,18 @@ kotlin {
   jvmToolchain(25)
 }
 
+// CVE-2026-135460 / CVE-2026-135461: the AWS SDK's apache5-client transitively pulls in
+// org.apache.httpcomponents.client5:httpclient5:5.6.5, which falls within the vulnerable
+// range [5.6-alpha1, 5.6.6). Force the patched version across all configurations.
+configurations.all {
+  resolutionStrategy.eachDependency {
+    if (requested.group == "org.apache.httpcomponents.client5" && requested.name == "httpclient5") {
+      useVersion("5.6.6")
+      because("CVE-2026-135460 / CVE-2026-135461: patch improper certificate validation in SpkiPinningClientTlsStrategy")
+    }
+  }
+}
+
 // This test is required for schema spy implementation and should NOT be run alongside our normal testsuite as it runs against a local application rather than the testcontainers instances.
 tasks.test {
   exclude("**/InitialiseDatabase.class")
