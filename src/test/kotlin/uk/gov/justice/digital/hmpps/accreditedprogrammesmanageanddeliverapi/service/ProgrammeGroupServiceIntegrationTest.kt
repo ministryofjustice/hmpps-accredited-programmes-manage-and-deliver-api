@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.Pageable
+import org.springframework.data.repository.findByIdOrNull
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.OffenceCohort
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.AmOrPm
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.programmeGroup.GroupScheduleOverviewSession
@@ -19,6 +20,7 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.CreateGroupTeamMemberType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.GroupPageByRegionTab
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.ProgrammeGroupSexEnum
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.api.model.type.ProgrammeGroupSexEnum.MALE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.CodeDescription
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeam
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.client.nDeliusIntegrationApi.model.NDeliusUserTeams
@@ -28,28 +30,28 @@ import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.enti
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ProgrammeGroupFacilitatorEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ProgrammeGroupMembershipEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ProgrammeGroupSessionSlotEntity
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.ReferralEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.SessionAttendanceEntity
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.SessionEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.UserRegionOverrideEntity
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.FacilitatorType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionAttendanceNDeliusCode
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionAttendanceNDeliusCode.AFTC
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionAttendanceNDeliusCode.ATTC
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionAttendanceNDeliusCode.UAAB
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.entity.type.SessionType
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.FacilitatorEntityFactory
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.ReferralStatusHistoryEntityFactory
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.SessionAttendanceNDeliusOutcomeEntityFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.CreateGroupRequestFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.CreateGroupSessionSlotFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.CreateGroupTeamMemberFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.ProgrammeGroupFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.factory.programmeGroup.SessionFactory
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.integration.IntegrationTestBase
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.model.ReferralStatusType.PROGRAMME_COMPLETE
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ModuleRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ModuleSessionTemplateRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ProgrammeGroupRepository
-import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.ReferralStatusDescriptionRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.SessionAttendanceOutcomeTypeRepository
 import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.repository.UserRegionOverrideRepository
+import uk.gov.justice.digital.hmpps.accreditedprogrammesmanageanddeliverapi.utils.SeededSessionTemplateIds
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -69,9 +71,6 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var moduleRepository: ModuleRepository
-
-  @Autowired
-  private lateinit var referralStatusDescriptionRepository: ReferralStatusDescriptionRepository
 
   @Autowired
   private lateinit var sessionAttendanceOutcomeTypeRepository: SessionAttendanceOutcomeTypeRepository
@@ -372,192 +371,286 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
 
     @ParameterizedTest
     @EnumSource(value = ProgrammeGroupSexEnum::class, names = ["MALE", "FEMALE"])
-    fun `NOT_STARTED_OR_IN_PROGRESS should return groups that have at least one referral without Programme complete status`(
+    fun `COMPLETE should include a group where a PoP attended Bringing it all together 3 and another was removed early`(
       sex: ProgrammeGroupSexEnum,
     ) {
-      // Given a group that has all referrals completed (should be in COMPLETE tab)
-      val completedGroup = testDataGenerator.createGroup(
-        ProgrammeGroupFactory()
-          .withSex(sex)
-          .withCode("COMPLETED_GROUP")
-          .withRegionName("Region Description")
-          .withEarliestStartDate(LocalDate.now().minusDays(10))
-          .withDeletedAt(LocalDateTime.now())
-          .produce(),
-      )
-      val referral1 = testDataGenerator.createReferral(personForename = "Person", personSurname = "1", crn = "CRN1")
-      val statusComplete = referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)!!
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory()
-          .produce(
-            referral = referral1,
-            referralStatusDescription = statusComplete,
-          ),
-      )
-      val memberships = testDataGenerator.allocateReferralsToGroup(listOf(referral1), completedGroup)
+      val group = createGroup("COMPLETED_WITH_DROPOUT", sex)
+      val completerMembership = createRemovedMembership(group, "CRN_C")
+      recordAttendance(createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE), completerMembership, ATTC)
+      createRemovedMembership(group, "CRN_D")
 
-      // Setup post-programme review attendance to make it "complete"
-      val template = testDataGenerator.createAccreditedProgrammeTemplate("Template")
-      val module = testDataGenerator.createModule(template, "post-programme review", 1)
-      val moduleSessionTemplate = testDataGenerator.createModuleSessionTemplate(
-        module = module,
-        name = "Post Programme Session",
-        sessionNumber = 1,
-      )
-      val session = testDataGenerator.createSession(
-        SessionFactory(programmeGroup = completedGroup, moduleSessionTemplate = moduleSessionTemplate).produce(),
-      )
-      val outcome = sessionAttendanceOutcomeTypeRepository.findByCode(SessionAttendanceNDeliusCode.ATTC)
-        ?: testDataGenerator.createSessionAttendanceOutcome(
-          SessionAttendanceNDeliusOutcomeEntityFactory().withCode(SessionAttendanceNDeliusCode.ATTC).produce(),
-        )
-      testDataGenerator.createSessionAttendance(
-        SessionAttendanceEntity(
-          session = session,
-          groupMembership = memberships.first(),
-          outcomeType = outcome,
-        ),
-      )
-
-      // Given a group that has one completed and one not completed referral (should be in NOT_STARTED_OR_IN_PROGRESS tab)
-      val partiallyCompletedGroup = testDataGenerator.createGroup(
-        ProgrammeGroupFactory()
-          .withSex(sex)
-          .withCode("PARTIALLY_COMPLETED_GROUP")
-          .withRegionName("Region Description")
-          .withEarliestStartDate(LocalDate.now().minusDays(10))
-          .produce(),
-      )
-      val referral2 =
-        testDataGenerator.createReferral(personForename = "Person", personSurname = "2", crn = "CRN2") // Completed
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory()
-          .produce(
-            referral = referral2,
-            referralStatusDescription = statusComplete,
-          ),
-      )
-      val referral3 =
-        testDataGenerator.createReferral(personForename = "Person", personSurname = "3", crn = "CRN3") // Not completed
-      testDataGenerator.allocateReferralsToGroup(listOf(referral2, referral3), partiallyCompletedGroup)
-
-      // When
-      val programmeGroups = service.getProgrammeGroupsForRegion(
-        pageable = Pageable.ofSize(10),
-        groupCode = null,
-        pdus = null,
-        deliveryLocations = null,
-        cohort = null,
-        sex = listOf(sex.name),
-        selectedTab = GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS,
-        username = "the_username",
-      )
-
-      // Then
-      assertThat(programmeGroups.pagedGroupData.map { it.code }).contains("PARTIALLY_COMPLETED_GROUP")
-      assertThat(programmeGroups.pagedGroupData.map { it.code }).doesNotContain("COMPLETED_GROUP")
+      assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).containsOnlyOnce("COMPLETED_WITH_DROPOUT")
+      assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).doesNotContain("COMPLETED_WITH_DROPOUT")
     }
 
     @ParameterizedTest
     @EnumSource(value = ProgrammeGroupSexEnum::class, names = ["MALE", "FEMALE"])
-    fun `COMPLETE should include a group where every active member completed and a member was removed early without completing`(
+    fun `a group where every PoP was removed early is not complete before the post-programme reviews deadline`(
       sex: ProgrammeGroupSexEnum,
     ) {
-      val group = createStartedGroup("COMPLETED_WITH_DROPOUT", sex)
-
-      val completer =
-        createReferralWithProgrammeCompleteStatus(personForename = "Completer", personSurname = "", crn = "CRN_C")
-      val completerMembership =
-        testDataGenerator.allocateReferralsToGroup(listOf(completer), group, deletedAt = LocalDateTime.now()).first()
-      createAttendedPostProgrammeReview(group, completerMembership)
-
-      val dropout = testDataGenerator.createReferral(personForename = "Dropout", personSurname = "One", crn = "CRN_D")
-      testDataGenerator.allocateReferralsToGroup(listOf(dropout), group, deletedAt = LocalDateTime.now())
-
-      assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).contains("COMPLETED_WITH_DROPOUT")
-      assertThat(
-        groupCodesForTab(
-          GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS,
-          sex,
-        ),
-      ).doesNotContain("COMPLETED_WITH_DROPOUT")
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = ProgrammeGroupSexEnum::class, names = ["MALE", "FEMALE"])
-    fun `a group where every member was removed early without completing is not complete`(sex: ProgrammeGroupSexEnum) {
-      val group = createStartedGroup("ALL_DROPOUTS", sex)
-      val referralOne =
-        testDataGenerator.createReferral(personForename = "Dropout", personSurname = "One", crn = "CRN_D1")
-      val referralTwo =
-        testDataGenerator.createReferral(personForename = "Dropout", personSurname = "Two", crn = "CRN_D2")
-      testDataGenerator.allocateReferralsToGroup(
-        listOf(referralOne, referralTwo),
-        group,
-        deletedAt = LocalDateTime.now(),
-      )
+      val group = createGroup("ALL_DROPOUTS", sex)
+      createRemovedMembership(group, "CRN_D1")
+      createRemovedMembership(group, "CRN_D2")
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().plusWeeks(2), isPlaceholder = true)
 
       assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).doesNotContain("ALL_DROPOUTS")
-      assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).contains("ALL_DROPOUTS")
+      assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).containsOnlyOnce("ALL_DROPOUTS")
     }
 
     @ParameterizedTest
     @EnumSource(value = ProgrammeGroupSexEnum::class, names = ["MALE", "FEMALE"])
-    fun `a group is not complete while a member is still active and working through the programme`(sex: ProgrammeGroupSexEnum) {
-      val group = createStartedGroup("PARTIALLY_ACTIVE", sex)
-
-      val completer =
-        createReferralWithProgrammeCompleteStatus(personForename = "Completer", personSurname = "", crn = "CRN_PC")
-      val completerMembership =
-        testDataGenerator.allocateReferralsToGroup(listOf(completer), group, deletedAt = LocalDateTime.now()).first()
-      createAttendedPostProgrammeReview(group, completerMembership)
-
-      val inProgress =
-        testDataGenerator.createReferral(personForename = "In", personSurname = "Progress", crn = "CRN_IP")
+    fun `a group is not complete while a PoP is still assigned even if Bringing it all together 3 was attended`(
+      sex: ProgrammeGroupSexEnum,
+    ) {
+      val group = createGroup("PARTIALLY_ACTIVE", sex)
+      val completerMembership = createRemovedMembership(group, "CRN_PC")
+      recordAttendance(createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE), completerMembership, ATTC)
+      val inProgress = testDataGenerator.createReferral(personForename = "In", personSurname = "Progress", crn = "CRN_IP")
       testDataGenerator.allocateReferralsToGroup(listOf(inProgress), group)
 
       assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).doesNotContain("PARTIALLY_ACTIVE")
-      assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).contains("PARTIALLY_ACTIVE")
+      assertThat(groupCodesForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS, sex)).containsOnlyOnce("PARTIALLY_ACTIVE")
     }
 
     @ParameterizedTest
-    @EnumSource(value = ProgrammeGroupSexEnum::class, names = ["MALE", "FEMALE"])
-    fun `a group is not complete when a member's only post-programme review attendance belongs to a different group`(sex: ProgrammeGroupSexEnum) {
-      val group = createStartedGroup("GROUP_AWAITING_COMPLETION", sex)
-      val otherGroup = createStartedGroup("GROUP_WITH_THE_REVIEW", sex)
+    @EnumSource(value = SessionAttendanceNDeliusCode::class, names = ["ATTC", "AFTC"])
+    fun `a group with no PoPs assigned is complete when a PoP has an attended outcome for Bringing it all together 3`(
+      outcomeCode: SessionAttendanceNDeliusCode,
+    ) {
+      val group = createGroup("BIAT3_ATTENDED", MALE)
+      val membership = createRemovedMembership(group, "CRN_B1")
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
+      recordAttendance(session, membership, outcomeCode)
 
-      val referral =
-        createReferralWithProgrammeCompleteStatus(personForename = "Cross", personSurname = "Group", crn = "CRN_XG")
-      val membership = testDataGenerator.allocateReferralsToGroup(listOf(referral), group).first()
-
-      val template = testDataGenerator.createAccreditedProgrammeTemplate("Template GROUP_WITH_THE_REVIEW")
-      val module = testDataGenerator.createModule(template, "post-programme review", 1)
-      val moduleSessionTemplate = testDataGenerator.createModuleSessionTemplate(
-        module = module,
-        name = "Post Programme Session",
-        sessionNumber = 1,
-      )
-      val otherGroupSession = testDataGenerator.createSession(
-        SessionFactory(programmeGroup = otherGroup, moduleSessionTemplate = moduleSessionTemplate).produce(),
-      )
-      testDataGenerator.createSessionAttendance(
-        SessionAttendanceEntity(
-          session = otherGroupSession,
-          groupMembership = membership,
-          outcomeType = attendedCompliedOutcome(),
-        ),
-      )
-
-      assertThat(groupCodesForTab(GroupPageByRegionTab.COMPLETE, sex)).doesNotContain("GROUP_AWAITING_COMPLETION")
-      assertThat(
-        groupCodesForTab(
-          GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS,
-          sex,
-        ),
-      ).contains("GROUP_AWAITING_COMPLETION")
+      assertGroupIsOnlyInTab("BIAT3_ATTENDED", GroupPageByRegionTab.COMPLETE)
     }
 
-    private fun createStartedGroup(code: String, sex: ProgrammeGroupSexEnum): ProgrammeGroupEntity = testDataGenerator.createGroup(
+    @Test
+    fun `a group is not complete when the only Bringing it all together 3 outcome is did not attend`() {
+      val group = createGroup("BIAT3_NOT_ATTENDED", MALE)
+      val membership = createRemovedMembership(group, "CRN_B2")
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
+      recordAttendance(session, membership, UAAB)
+
+      assertGroupIsOnlyInTab("BIAT3_NOT_ATTENDED", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `a group is complete when Bringing it all together 3 was attended at a catch-up session`() {
+      val group = createGroup("BIAT3_CATCH_UP", MALE)
+      val membership = createRemovedMembership(group, "CRN_B5")
+      val missedSession = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE, startsAt = LocalDateTime.now().minusDays(7))
+      recordAttendance(missedSession, membership, UAAB)
+      val catchUpSession = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE, isCatchup = true)
+      recordAttendance(catchUpSession, membership, ATTC)
+
+      assertGroupIsOnlyInTab("BIAT3_CATCH_UP", GroupPageByRegionTab.COMPLETE)
+    }
+
+    @Test
+    fun `a group is not complete when only an earlier Bringing it all together session was attended`() {
+      val group = createGroup("BIAT1_ATTENDED", MALE)
+      val membership = createRemovedMembership(group, "CRN_B6")
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_ONE)
+      recordAttendance(session, membership, ATTC)
+
+      assertGroupIsOnlyInTab("BIAT1_ATTENDED", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `a group is not complete when an attended Bringing it all together 3 outcome was later changed to did not attend`() {
+      val group = createGroup("BIAT3_CORRECTED_TO_UAAB", MALE)
+      val membership = createRemovedMembership(group, "CRN_B7")
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
+      recordAttendance(session, membership, ATTC, createdAt = LocalDateTime.now().minusHours(2))
+      recordAttendance(session, membership, UAAB, createdAt = LocalDateTime.now().minusHours(1))
+
+      assertGroupIsOnlyInTab("BIAT3_CORRECTED_TO_UAAB", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `a group is complete when a did not attend Bringing it all together 3 outcome was later changed to attended`() {
+      val group = createGroup("BIAT3_CORRECTED_TO_ATTC", MALE)
+      val membership = createRemovedMembership(group, "CRN_B8")
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
+      recordAttendance(session, membership, UAAB, createdAt = LocalDateTime.now().minusHours(2))
+      recordAttendance(session, membership, ATTC, createdAt = LocalDateTime.now().minusHours(1))
+
+      assertGroupIsOnlyInTab("BIAT3_CORRECTED_TO_ATTC", GroupPageByRegionTab.COMPLETE)
+    }
+
+    @Test
+    fun `a group is not complete when the Bringing it all together 3 attendance belongs to a PoP from a different group`() {
+      val group = createGroup("BIAT3_OTHER_GROUP_SESSION", MALE)
+      val otherGroup = createGroup("BIAT3_OTHER_GROUP_MEMBER", MALE)
+      val otherGroupMembership = createRemovedMembership(otherGroup, "CRN_B10")
+      val session = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE)
+      recordAttendance(session, otherGroupMembership, ATTC)
+
+      assertGroupIsOnlyInTab("BIAT3_OTHER_GROUP_SESSION", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+      assertGroupIsOnlyInTab("BIAT3_OTHER_GROUP_MEMBER", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `an abandoned group that never had any PoPs is complete once the post-programme reviews deadline has passed`() {
+      val group = createGroup("ABANDONED_EMPTY", MALE)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDate.now().minusDays(1).atTime(23, 59), isPlaceholder = true)
+
+      assertGroupIsOnlyInTab("ABANDONED_EMPTY", GroupPageByRegionTab.COMPLETE)
+    }
+
+    @Test
+    fun `an abandoned group whose PoPs were all removed is complete once the post-programme reviews deadline has passed`() {
+      val group = createGroup("ABANDONED_ALL_REMOVED", MALE)
+      createRemovedMembership(group, "CRN_D10")
+      createRemovedMembership(group, "CRN_D11")
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
+
+      assertGroupIsOnlyInTab("ABANDONED_ALL_REMOVED", GroupPageByRegionTab.COMPLETE)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+      "0, 0", // deadline is today, at midnight
+      "0, 23", // deadline is today, later on
+      "7, 0", // deadline is in the future
+    )
+    fun `a group is not complete while the post-programme reviews deadline has not passed`(
+      daysFromToday: Long,
+      hour: Int,
+    ) {
+      val group = createGroup("DEADLINE_NOT_PASSED", MALE)
+      createSession(
+        group,
+        SeededSessionTemplateIds.POST_PROGRAMME_REVIEW,
+        startsAt = LocalDate.now().plusDays(daysFromToday).atTime(hour, 0),
+        isPlaceholder = true,
+      )
+
+      assertGroupIsOnlyInTab("DEADLINE_NOT_PASSED", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `a group is not complete when the post-programme reviews deadline has passed but a PoP is still assigned`() {
+      val group = createGroup("DEADLINE_PASSED_ACTIVE_POP", MALE)
+      val activeReferral = testDataGenerator.createReferral(personForename = "Still", personSurname = "Here", crn = "CRN_D12")
+      testDataGenerator.allocateReferralsToGroup(listOf(activeReferral), group)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
+
+      assertGroupIsOnlyInTab("DEADLINE_PASSED_ACTIVE_POP", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `a past post-programme review that is not the placeholder is not treated as the deadline`() {
+      val group = createGroup("PAST_PPR_NOT_PLACEHOLDER", MALE)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = false)
+
+      assertGroupIsOnlyInTab("PAST_PPR_NOT_PLACEHOLDER", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `a past placeholder from a module other than post-programme reviews is not treated as the deadline`() {
+      val group = createGroup("PAST_PRE_GROUP_PLACEHOLDER", MALE)
+      createSession(group, SeededSessionTemplateIds.PRE_GROUP, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
+
+      assertGroupIsOnlyInTab("PAST_PRE_GROUP_PLACEHOLDER", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `an attended post-programme review does not complete the group before the deadline without Bringing it all together 3`() {
+      val group = createGroup("PPR_ATTENDED_NO_BIAT3", MALE)
+      val membership = createRemovedMembership(group, "CRN_P1")
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().plusWeeks(2), isPlaceholder = true)
+      recordAttendance(createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW), membership, ATTC)
+
+      assertGroupIsOnlyInTab("PPR_ATTENDED_NO_BIAT3", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `a group with no PoPs and no sessions is not complete`() {
+      createGroup("EMPTY_NO_SESSIONS", MALE)
+
+      assertGroupIsOnlyInTab("EMPTY_NO_SESSIONS", GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+    }
+
+    @Test
+    fun `a complete group with many matching attendances is returned once and tab totals stay consistent`() {
+      val group = createGroup("MANY_MATCHES", MALE)
+      createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(1), isPlaceholder = true)
+      val biat3 = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE, startsAt = LocalDateTime.now().minusWeeks(8))
+      val biat3CatchUp = createSession(group, SeededSessionTemplateIds.BRINGING_IT_ALL_TOGETHER_THREE, startsAt = LocalDateTime.now().minusWeeks(7), isCatchup = true)
+      val review = createSession(group, SeededSessionTemplateIds.POST_PROGRAMME_REVIEW, startsAt = LocalDateTime.now().minusWeeks(2))
+      (1..3).forEach {
+        val membership = createRemovedMembership(group, "CRN_M$it")
+        recordAttendance(biat3, membership, ATTC)
+        recordAttendance(biat3CatchUp, membership, AFTC)
+        recordAttendance(review, membership, ATTC)
+      }
+
+      val complete = getGroupsForTab(GroupPageByRegionTab.COMPLETE)
+      val notStartedOrInProgress = getGroupsForTab(GroupPageByRegionTab.NOT_STARTED_OR_IN_PROGRESS)
+
+      assertThat(complete.pagedGroupData.content.map { it.code }).containsExactly("MANY_MATCHES")
+      assertThat(complete.pagedGroupData.totalElements).isEqualTo(1)
+      assertThat(complete.otherTabTotal.toLong()).isEqualTo(notStartedOrInProgress.pagedGroupData.totalElements)
+      assertThat(notStartedOrInProgress.otherTabTotal.toLong()).isEqualTo(complete.pagedGroupData.totalElements)
+    }
+
+    private fun createRemovedMembership(group: ProgrammeGroupEntity, crn: String): ProgrammeGroupMembershipEntity {
+      val referral = testDataGenerator.createReferral(personForename = "Removed", personSurname = crn, crn = crn)
+      return testDataGenerator.allocateReferralsToGroup(listOf(referral), group, deletedAt = LocalDateTime.now()).first()
+    }
+
+    private fun createSession(
+      group: ProgrammeGroupEntity,
+      moduleSessionTemplateId: UUID,
+      startsAt: LocalDateTime = LocalDateTime.now().minusDays(1),
+      isPlaceholder: Boolean = false,
+      isCatchup: Boolean = false,
+    ): SessionEntity = testDataGenerator.createSession(
+      SessionFactory(
+        programmeGroup = group,
+        moduleSessionTemplate = moduleSessionTemplateRepository.findByIdOrNull(moduleSessionTemplateId)!!,
+      )
+        .withStartsAt(startsAt)
+        .withEndsAt(startsAt.plusHours(1))
+        .withIsPlaceholder(isPlaceholder)
+        .withIsCatchup(isCatchup)
+        .produce(),
+    )
+
+    private fun recordAttendance(
+      session: SessionEntity,
+      membership: ProgrammeGroupMembershipEntity,
+      outcomeCode: SessionAttendanceNDeliusCode,
+      createdAt: LocalDateTime = LocalDateTime.now(),
+    ): SessionAttendanceEntity = testDataGenerator.createSessionAttendance(
+      SessionAttendanceEntity(
+        session = session,
+        groupMembership = membership,
+        outcomeType = sessionAttendanceOutcomeTypeRepository.findByCode(outcomeCode)!!,
+        createdAt = createdAt,
+      ),
+    )
+
+    private fun getGroupsForTab(tab: GroupPageByRegionTab) = service.getProgrammeGroupsForRegion(
+      pageable = pageable,
+      groupCode = null,
+      pdus = null,
+      deliveryLocations = null,
+      cohort = null,
+      sex = listOf(MALE.name),
+      selectedTab = tab,
+      username = "the_username",
+    )
+
+    private fun assertGroupIsOnlyInTab(code: String, expectedTab: GroupPageByRegionTab) {
+      val otherTab = GroupPageByRegionTab.entries.single { it != expectedTab }
+      assertThat(groupCodesForTab(expectedTab, MALE)).containsOnlyOnce(code)
+      assertThat(groupCodesForTab(otherTab, MALE)).doesNotContain(code)
+    }
+
+    private fun createGroup(code: String, sex: ProgrammeGroupSexEnum): ProgrammeGroupEntity = testDataGenerator.createGroup(
       ProgrammeGroupFactory()
         .withSex(sex)
         .withCode(code)
@@ -565,50 +658,6 @@ class ProgrammeGroupServiceIntegrationTest : IntegrationTestBase() {
         .withEarliestStartDate(LocalDate.now().minusDays(10))
         .produce(),
     )
-
-    private fun createReferralWithProgrammeCompleteStatus(
-      personForename: String,
-      personSurname: String,
-      crn: String,
-    ): ReferralEntity {
-      val referral =
-        testDataGenerator.createReferral(personForename = personForename, personSurname = personSurname, crn = crn)
-      testDataGenerator.creatReferralStatusHistory(
-        ReferralStatusHistoryEntityFactory().produce(
-          referral = referral,
-          referralStatusDescription = referralStatusDescriptionRepository.findByReferralStatusType(PROGRAMME_COMPLETE)!!,
-        ),
-      )
-      return referral
-    }
-
-    private fun createAttendedPostProgrammeReview(
-      group: ProgrammeGroupEntity,
-      membership: ProgrammeGroupMembershipEntity,
-    ) {
-      val template = testDataGenerator.createAccreditedProgrammeTemplate("Template ${group.code}")
-      val module = testDataGenerator.createModule(template, "post-programme review", 1)
-      val moduleSessionTemplate = testDataGenerator.createModuleSessionTemplate(
-        module = module,
-        name = "Post Programme Session",
-        sessionNumber = 1,
-      )
-      val session = testDataGenerator.createSession(
-        SessionFactory(programmeGroup = group, moduleSessionTemplate = moduleSessionTemplate).produce(),
-      )
-      testDataGenerator.createSessionAttendance(
-        SessionAttendanceEntity(
-          session = session,
-          groupMembership = membership,
-          outcomeType = attendedCompliedOutcome(),
-        ),
-      )
-    }
-
-    private fun attendedCompliedOutcome() = sessionAttendanceOutcomeTypeRepository.findByCode(SessionAttendanceNDeliusCode.ATTC)
-      ?: testDataGenerator.createSessionAttendanceOutcome(
-        SessionAttendanceNDeliusOutcomeEntityFactory().withCode(SessionAttendanceNDeliusCode.ATTC).produce(),
-      )
 
     private fun groupCodesForTab(tab: GroupPageByRegionTab, sex: ProgrammeGroupSexEnum): List<String> = service.getProgrammeGroupsForRegion(
       pageable = pageable,
